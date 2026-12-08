@@ -36,9 +36,9 @@ Build-Depends:
  libpam0g-dev,
  libddcutil-dev,
 Standards-Version: 4.7.0
-Homepage: https://github.com/phosphor-works/Lambent
-Vcs-Git: https://github.com/phosphor-works/Lambent.git
-Vcs-Browser: https://github.com/phosphor-works/Lambent
+Homepage: https://github.com/phosphorworks/Lambent
+Vcs-Git: https://github.com/phosphorworks/Lambent.git
+Vcs-Browser: https://github.com/phosphorworks/Lambent
 Rules-Requires-Root: no
 
 Package: lambent

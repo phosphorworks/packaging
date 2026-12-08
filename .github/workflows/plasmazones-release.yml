@@ -3,14 +3,14 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The source comes from phosphor-works/PlasmaZones at the tag. The recipes come
+# The source comes from phosphorworks/PlasmaZones at the tag. The recipes come
 # from plasmazones/ of this repository, at the commit this run started from.
 # Each job that needs a recipe checks out both, and then puts the recipes at
 # packaging/ in the PlasmaZones tree ("Put the recipes in the source tree"), so
 # every path below is the same as in the source tree of the package. A 3.5.x
 # tag carries recipes of its own there, and keeps them.
 #
-# The GitHub release is made on phosphor-works/PlasmaZones. The Actions token
+# The GitHub release is made on phosphorworks/PlasmaZones. The Actions token
 # of this repository cannot write there, so the release job uses the
 # RELEASE_TAG_TOKEN secret.
 
@@ -157,10 +157,10 @@ jobs:
               fi
               ref="refs/tags/$INPUT_TAG"
           elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
-              git ls-remote --exit-code --heads https://github.com/phosphor-works/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
+              git ls-remote --exit-code --heads https://github.com/phosphorworks/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
               ref="$HEAD_REF"
           fi
-          echo "Building phosphor-works/PlasmaZones at ${ref:-its default branch}"
+          echo "Building phosphorworks/PlasmaZones at ${ref:-its default branch}"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       # Checked out only for a run without a tag, which has no tag to read a
@@ -169,7 +169,7 @@ jobs:
         if: needs.gate.outputs.warm == 'true'
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ steps.pz-ref.outputs.ref }}
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
@@ -307,7 +307,7 @@ jobs:
         env:
           # A read of a public repository, which the Actions token can do.
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: phosphor-works/PlasmaZones
+          GH_REPO: phosphorworks/PlasmaZones
           RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
           VERSION: ${{ steps.version.outputs.version }}
           PKGREL: ${{ steps.version.outputs.pkgrel }}
@@ -398,7 +398,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -423,7 +423,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -687,7 +687,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -712,7 +712,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -959,7 +959,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -984,7 +984,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -1197,7 +1197,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -1222,7 +1222,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -1399,7 +1399,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -1424,7 +1424,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -1487,7 +1487,7 @@ jobs:
           pkgrel=${{ needs.version.outputs.pkgrel }}
           pkgdesc="Window snapping, tiling and scrolling for KDE Plasma"
           arch=('x86_64')
-          url="https://github.com/phosphor-works/PlasmaZones"
+          url="https://github.com/phosphorworks/PlasmaZones"
           license=('GPL-3.0-or-later' 'LGPL-2.1-or-later')
           # KWin minimum, not an exact pin — mirrors packaging/arch/PKGBUILD.
           # An exact pin holds KWin back on -Syu and strands the desktop in a
@@ -1647,7 +1647,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Install Nix
@@ -1702,7 +1702,7 @@ jobs:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
           fetch-depth: 0
 
@@ -1728,7 +1728,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -1892,7 +1892,7 @@ jobs:
             echo "**NixOS (flake):**"
             echo '```nix'
             echo "# flake.nix inputs"
-            echo "plasmazones.url = \"github:phosphor-works/PlasmaZones\";"
+            echo "plasmazones.url = \"github:phosphorworks/PlasmaZones\";"
             echo ""
             echo "# configuration.nix"
             echo "programs.plasmazones.enable = true;"
@@ -1904,7 +1904,7 @@ jobs:
             echo "# configuration.nix"
             echo "environment.systemPackages = ["
             echo "  (pkgs.callPackage"
-            echo "    \"\${builtins.fetchTarball \"https://github.com/phosphor-works/PlasmaZones/archive/v${VERSION}.tar.gz\"}/${NIX_RECIPE}\""
+            echo "    \"\${builtins.fetchTarball \"https://github.com/phosphorworks/PlasmaZones/archive/v${VERSION}.tar.gz\"}/${NIX_RECIPE}\""
             echo "    { version = \"${VERSION}\"; })"
             echo "];"
             echo '```'
@@ -1933,7 +1933,7 @@ jobs:
           # A fine-grained token with Contents write on PlasmaZones. The
           # Actions token of this repository cannot write there.
           GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
-          GH_REPO: phosphor-works/PlasmaZones
+          GH_REPO: phosphorworks/PlasmaZones
           IS_PRERELEASE: ${{ needs.version.outputs.is_prerelease }}
           RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
           PKGREL: ${{ needs.version.outputs.pkgrel }}
@@ -2012,13 +2012,13 @@ jobs:
     # Skip AUR publish for pre-releases. Single source of truth: the
     # version job's `is_prerelease` output — keeps this in sync with
     # the GH release's `--prerelease` flag automatically.
-    if: github.repository == 'phosphor-works/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
 
     steps:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -2043,7 +2043,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -2212,7 +2212,7 @@ jobs:
           # awk and mv are two commands, not `awk ... && mv ...`: under
           # bash -e a failure on the left of && does not stop the step, so a
           # PKGBUILD the rewrite could not parse was pushed with 'SKIP'.
-          TARBALL_URL="https://github.com/phosphor-works/PlasmaZones/archive/refs/tags/v${VERSION}.tar.gz"
+          TARBALL_URL="https://github.com/phosphorworks/PlasmaZones/archive/refs/tags/v${VERSION}.tar.gz"
           # Stage the tarball to disk first so we can detect both curl
           # failures and pipe-side errors. Piping `curl | sha256sum`
           # silently produces a hash of empty input when curl 404s.
@@ -2339,13 +2339,13 @@ jobs:
     # Skip pre-releases — the home:fuddlesworth repo users add with
     # `zypper addrepo` is a stable channel. Single source of truth: the
     # version job's `is_prerelease` output, same as publish-aur.
-    if: github.repository == 'phosphor-works/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
 
     steps:
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Check out the recipes
@@ -2370,7 +2370,7 @@ jobs:
               echo "::notice::This tree carries its own recipes at packaging/. They are used, not the recipes of this repository."
               echo "PLASMAZONES_RECIPES=tree" >> "$GITHUB_ENV"
               # They name github.com/fuddlesworth/PlasmaZones, which no
-              # longer redirects. Point them at phosphor-works/PlasmaZones.
+              # longer redirects. Point them at phosphorworks/PlasmaZones.
               bash .packaging/plasmazones/retarget-tree-recipes.sh packaging
           else
               mkdir -p packaging
@@ -2626,7 +2626,7 @@ jobs:
   # Setup (one-time):
   #   1. Create COPR project "plasmazones" at copr.fedorainfracloud.org
   #   2. Add package with SCM source, Clone URL =
-  #      https://github.com/phosphor-works/PlasmaZones, Method = make_srpm
+  #      https://github.com/phosphorworks/PlasmaZones, Method = make_srpm
   #   3. Enable "Auto-rebuild" on the package
   #   4. Copy the webhook URL from COPR project Settings → Webhooks
   #   5. Add it as a GitHub webhook on PlasmaZones (Settings → Webhooks → Add

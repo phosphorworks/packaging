@@ -15,7 +15,7 @@ pkgver=0.0.0
 pkgrel=1
 pkgdesc='Terminal for Wayland with shader effects and Luau scripts'
 arch=('x86_64')
-url='https://github.com/phosphor-works/Afterglow'
+url='https://github.com/phosphorworks/Afterglow'
 license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'HPND-sell-variant' 'Zlib' 'BSD-2-Clause' 'BSD-3-Clause' 'libpng-2.0' 'IJG' 'Unicode-3.0' 'CC-BY-SA-4.0' 'CC0-1.0')
 depends=(
     'qt6-base'
@@ -62,14 +62,14 @@ optdepends=(
 # pins.
 source=(
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-    "phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz"
+    "phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz::https://github.com/phosphorworks/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz"
     "zlib-ng-2.3.3.tar.gz::https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz"
     "xxHash-0.8.4.tar.gz::https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.4.tar.gz"
     "libpng-1.6.59.tar.xz::https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.xz"
     "libjpeg-turbo-3.2.1.tar.gz::https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz"
     "libwebp-1.6.0.tar.gz::https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz"
     "lcms2-2.20.tar.gz::https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz"
-    "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
+    "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
     "luau-0.745.tar.gz::https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz"
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
 )

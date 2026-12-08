@@ -24,7 +24,7 @@ Summary:        Terminal for Wayland with shader effects and Luau scripts
 # Little CMS. Unicode-3.0: the Unicode Character Database. CC-BY-SA-4.0: the
 # icons of the branding release. CC0-1.0: the AppStream metadata.
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND HPND-sell-variant AND Zlib AND BSD-2-Clause AND BSD-3-Clause AND libpng-2.0 AND IJG AND Unicode-3.0 AND CC-BY-SA-4.0 AND CC0-1.0
-URL:            https://github.com/phosphor-works/Afterglow
+URL:            https://github.com/phosphorworks/Afterglow
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
 # The archives that the build compiles or installs, each pinned (version, URL
@@ -37,7 +37,7 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # Source line. tools/sync --check of the workspace repository reports a URL or
 # a hash here that no pin names. Move them together with the pins.
 # phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz sha256 1c36ad5707050cf07460d1601bf4ae5d7771cb3d5b72f8e46f2f7b0c1a9d994e
-Source1:        https://github.com/phosphor-works/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz#/phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz
+Source1:        https://github.com/phosphorworks/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz#/phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz
 # zlib-ng-2.3.3.tar.gz sha256 f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
 Source2:        https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz#/zlib-ng-2.3.3.tar.gz
 # xxHash-0.8.4.tar.gz sha256 5738270935e7c3d38a79b3adf7c9692566ce7895a25f67de43ad52ab504acd32
@@ -51,7 +51,7 @@ Source6:        https://storage.googleapis.com/downloads.webmproject.org/release
 # lcms2-2.20.tar.gz sha256 18ff5504fa9cc8a2b1f3591180d90ead16c8a2ea78e530523b46eab70e1ca6b9
 Source7:        https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz
 # phosphor-branding-0.3.1.tar.gz sha256 d6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094
-Source8:        https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz#/phosphor-branding-0.3.1.tar.gz
+Source8:        https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz#/phosphor-branding-0.3.1.tar.gz
 # luau-0.745.tar.gz sha256 53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248
 Source9:        https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz#/luau-0.745.tar.gz
 # jsoncons-1.10.0.tar.gz sha256 c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1

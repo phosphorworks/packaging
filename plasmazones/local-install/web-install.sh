@@ -6,7 +6,7 @@
 
 set -e
 
-REPO="phosphor-works/PlasmaZones"
+REPO="phosphorworks/PlasmaZones"
 ARTIFACT_PATTERN="linux-x86_64.tar.gz"
 
 echo "Finding latest release for $REPO..."

@@ -48,7 +48,7 @@ from pathlib import Path
 
 import yaml
 
-PIN_URL = re.compile(r'set\(\w+?_DEP_([\w.-]+)_URL\s+"https://github\.com/phosphor-works/[^"]+"\)')
+PIN_URL = re.compile(r'set\(\w+?_DEP_([\w.-]+)_URL\s+"https://github\.com/phosphorworks/[^"]+"\)')
 
 
 def load_graph(path):

@@ -38,7 +38,7 @@ The recipes of this repository describe the install layout of PlasmaZones' defau
 carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the recipes that a
 tag carries, and the recipes of this repository only for a tag that has none. The recipes of a 3.5.x tag name
 `github.com/fuddlesworth/PlasmaZones`, which no longer redirects, so the release workflow points them at
-`phosphor-works/PlasmaZones` first (`plasmazones/retarget-tree-recipes.sh`). A revision tag at a 3.5.x commit also
+`phosphorworks/PlasmaZones` first (`plasmazones/retarget-tree-recipes.sh`). A revision tag at a 3.5.x commit also
 starts the `release.yml` inside that commit. Its gate makes a revision tag push a no-op, so the release workflow of this
 repository is the only one that publishes it.
 
@@ -78,7 +78,7 @@ plasmazones/                          — the recipes of PlasmaZones
   obs/                                — the OBS source service and generate-dsc.sh
   local-install/                      — install.sh and uninstall.sh of the release tarball, and web-install.sh
   generate-changelog.sh               — the Debian and RPM changelogs and the release notes, from CHANGELOG.md
-  retarget-tree-recipes.sh            — points the recipes of a 3.5.x tag at phosphor-works/PlasmaZones
+  retarget-tree-recipes.sh            — points the recipes of a 3.5.x tag at phosphorworks/PlasmaZones
 lambent/, afterglow/                  — the build-only recipes of Lambent and Afterglow
   arch/PKGBUILD                       — the Arch recipe
   debian/                             — the Debian recipe
@@ -137,13 +137,13 @@ version (a new `vX.Y.Z`) is released only when the owner tags it.
 
 ### Secrets
 
-The release secrets are organization secrets of phosphor-works, shared with the PlasmaZones and packaging
+The release secrets are organization secrets of phosphorworks, shared with the PlasmaZones and packaging
 repositories, so each value is set once. GitHub never shows a value again: set one from its source with
-`gh secret set <NAME> --org phosphor-works --repos PlasmaZones,packaging`.
+`gh secret set <NAME> --org phosphorworks --repos PlasmaZones,packaging`.
 
 | Secret | Used by | Access |
 | --- | --- | --- |
-| `RELEASE_TAG_TOKEN` | packaging, PlasmaZones | Token with Contents and Workflows write on phosphor-works/PlasmaZones, and Contents write on phosphor-works/packaging. The release job makes the GitHub release with it, the rebuild watch cuts revision tags with it when the owner publishes a rebuild, and PlasmaZones' release dispatch starts the release with it. |
+| `RELEASE_TAG_TOKEN` | packaging, PlasmaZones | Token with Contents and Workflows write on phosphorworks/PlasmaZones, and Contents write on phosphorworks/packaging. The release job makes the GitHub release with it, the rebuild watch cuts revision tags with it when the owner publishes a rebuild, and PlasmaZones' release dispatch starts the release with it. |
 | `AUR_SSH_PRIVATE_KEY` | packaging | The private SSH key (not the `.pub` file) of the AUR account that maintains `plasmazones` and `plasmazones-bin`. |
 | `OBS_USERNAME`, `OBS_PASSWORD` | packaging | The build.opensuse.org account of `home:fuddlesworth`. |
 
@@ -187,4 +187,4 @@ PyYAML).
   same branch name here and in the app.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
 - The COPR package of PlasmaZones still clones `github.com/fuddlesworth/PlasmaZones`. Fix its clone URL in COPR's
-  package settings to `https://github.com/phosphor-works/PlasmaZones`.
+  package settings to `https://github.com/phosphorworks/PlasmaZones`.

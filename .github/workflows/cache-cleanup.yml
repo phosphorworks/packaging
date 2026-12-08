@@ -42,7 +42,7 @@ jobs:
       - name: Check out the script
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           sparse-checkout: tools/trim-actions-caches.py
           sparse-checkout-cone-mode: false
 

@@ -45,16 +45,16 @@ jobs:
         run: |
           set -euo pipefail
           ref=main
-          if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads https://github.com/phosphor-works/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
+          if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads https://github.com/phosphorworks/PlasmaZones "refs/heads/$HEAD_REF" >/dev/null; then
               ref="$HEAD_REF"
           fi
-          echo "Checking against phosphor-works/PlasmaZones at $ref"
+          echo "Checking against phosphorworks/PlasmaZones at $ref"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: ${{ steps.pz-ref.outputs.ref }}
           path: PlasmaZones
 
@@ -72,7 +72,7 @@ jobs:
 
   # The release workflow builds a 3.5.x tag with the recipes that the tag
   # carries, after retarget-tree-recipes.sh points their URLs at
-  # phosphor-works/PlasmaZones. Run it on the recipes of the latest 3.5.x tag:
+  # phosphorworks/PlasmaZones. Run it on the recipes of the latest 3.5.x tag:
   # it fails when an old URL is left.
   retarget:
     name: Retarget the recipes of a 3.5.x tag
@@ -87,7 +87,7 @@ jobs:
       - name: Check out the recipes of v3.5.5
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/PlasmaZones
+          repository: phosphorworks/PlasmaZones
           ref: v3.5.5
           path: PlasmaZones
           sparse-checkout: packaging
@@ -96,5 +96,5 @@ jobs:
         run: |
           set -euo pipefail
           bash packaging/plasmazones/retarget-tree-recipes.sh PlasmaZones/packaging
-          grep -q "url='https://github.com/phosphor-works/PlasmaZones'" PlasmaZones/packaging/arch/PKGBUILD.bin
-          grep -q '^URL: *https://github.com/phosphor-works/PlasmaZones$' PlasmaZones/packaging/rpm/plasmazones.spec
+          grep -q "url='https://github.com/phosphorworks/PlasmaZones'" PlasmaZones/packaging/arch/PKGBUILD.bin
+          grep -q '^URL: *https://github.com/phosphorworks/PlasmaZones$' PlasmaZones/packaging/rpm/plasmazones.spec
