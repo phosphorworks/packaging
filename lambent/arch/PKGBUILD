@@ -15,7 +15,7 @@ pkgver=0.0.0
 pkgrel=1
 pkgdesc='Desktop shell for Wayland, written in QML'
 arch=('x86_64')
-url='https://github.com/phosphor-works/Lambent'
+url='https://github.com/phosphorworks/Lambent'
 license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant' 'CC-BY-SA-4.0' 'CC0-1.0')
 depends=(
     'qt6-base'
@@ -50,11 +50,11 @@ makedepends=(
 # pins.
 source=(
     "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
-    "phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz::https://github.com/phosphor-works/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz"
-    "phosphor-shell-libs-6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz::https://github.com/phosphor-works/phosphor-shell-libs/archive/6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz"
-    "phosphor-engine-libs-646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz::https://github.com/phosphor-works/phosphor-engine-libs/archive/646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz"
-    "phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz::https://github.com/phosphor-works/phosphor-shader-packs/archive/cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz"
-    "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphor-works/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
+    "phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz::https://github.com/phosphorworks/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz"
+    "phosphor-shell-libs-6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz::https://github.com/phosphorworks/phosphor-shell-libs/archive/6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz"
+    "phosphor-engine-libs-646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz::https://github.com/phosphorworks/phosphor-engine-libs/archive/646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz"
+    "phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz::https://github.com/phosphorworks/phosphor-shader-packs/archive/cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz"
+    "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
     "luau-0.745.tar.gz::https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz"
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
 )

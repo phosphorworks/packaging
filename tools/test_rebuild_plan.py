@@ -128,8 +128,8 @@ class NormalizeTest(unittest.TestCase):
 class GraphTest(unittest.TestCase):
     def test_libraries_of_a_pin_file(self):
         pins = '\n'.join([
-            'set(APP_DEP_phosphor-libs_URL "https://github.com/phosphor-works/phosphor-libs/archive/abc.tar.gz")',
-            'set(APP_DEP_branding_URL "https://github.com/phosphor-works/branding/releases/download/v0.3.1/x.tar.gz")',
+            'set(APP_DEP_phosphor-libs_URL "https://github.com/phosphorworks/phosphor-libs/archive/abc.tar.gz")',
+            'set(APP_DEP_branding_URL "https://github.com/phosphorworks/branding/releases/download/v0.3.1/x.tar.gz")',
             'set(APP_DEP_zlib-ng_URL "https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz")',
         ])
         self.assertEqual(rp.libraries_of(pins), ['branding', 'phosphor-libs'])

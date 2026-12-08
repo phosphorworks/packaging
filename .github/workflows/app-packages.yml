@@ -63,14 +63,14 @@ jobs:
         run: |
           set -euo pipefail
           for app in Lambent Afterglow; do
-              url="https://github.com/phosphor-works/$app"
+              url="https://github.com/phosphorworks/$app"
               ref=HEAD
               if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
                   ref="refs/heads/$HEAD_REF"
               fi
               sha="$(git ls-remote "$url" "$ref" | awk 'NR == 1 { print $1 }')"
               [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit for $ref of $app"; exit 1; }
-              version="$(curl -fsSL "https://raw.githubusercontent.com/phosphor-works/$app/$sha/CMakeLists.txt" \
+              version="$(curl -fsSL "https://raw.githubusercontent.com/phosphorworks/$app/$sha/CMakeLists.txt" \
                   | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1)"
               [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in $app at $sha"; exit 1; }
               key="${app,,}"
@@ -115,7 +115,7 @@ jobs:
       - name: Check out the app
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/${{ matrix.repo }}
+          repository: phosphorworks/${{ matrix.repo }}
           ref: ${{ env.REF }}
 
       - name: Check out the recipes
@@ -199,7 +199,7 @@ jobs:
       - name: Check out the app
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/${{ matrix.repo }}
+          repository: phosphorworks/${{ matrix.repo }}
           ref: ${{ env.REF }}
           path: ${{ matrix.repo }}-${{ env.VERSION }}
 
@@ -283,7 +283,7 @@ jobs:
       - name: Check out the app
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/${{ matrix.repo }}
+          repository: phosphorworks/${{ matrix.repo }}
           ref: ${{ env.REF }}
           path: ${{ matrix.repo }}-${{ env.VERSION }}
 
@@ -351,7 +351,7 @@ jobs:
       - name: Check out the app
         uses: actions/checkout@v7
         with:
-          repository: phosphor-works/${{ matrix.repo }}
+          repository: phosphorworks/${{ matrix.repo }}
           ref: ${{ env.REF }}
 
       - name: Install Nix

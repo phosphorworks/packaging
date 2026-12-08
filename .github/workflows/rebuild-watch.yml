@@ -90,7 +90,7 @@ jobs:
           mkdir -p pins
           args=()
           while IFS=$'\t' read -r name repo pins; do
-              curl -fsSL "https://raw.githubusercontent.com/phosphor-works/$repo/HEAD/$pins" -o "pins/$name.cmake"
+              curl -fsSL "https://raw.githubusercontent.com/phosphorworks/$repo/HEAD/$pins" -o "pins/$name.cmake"
               args+=("$name=pins/$name.cmake")
           done < <(python3 -I -c '
           import yaml
@@ -166,16 +166,16 @@ jobs:
           set -euo pipefail
           mkdir -p baselines
           while IFS=$'\t' read -r name repo asset; do
-              tag="$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)"
+              tag="$(gh api "repos/phosphorworks/$repo/releases/latest" --jq .tag_name)"
               if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-r[2-9][0-9]*)?$ ]]; then
                   echo "::error::$repo: the latest release tag '$tag' is not v<major>.<minor>.<patch>[-r<N>]"
                   exit 1
               fi
-              sha="$(gh api "repos/phosphor-works/$repo/commits/$tag" --jq .sha)"
-              immutable="$(gh release view "$tag" --repo "phosphor-works/$repo" --json isImmutable --jq .isImmutable)"
+              sha="$(gh api "repos/phosphorworks/$repo/commits/$tag" --jq .sha)"
+              immutable="$(gh release view "$tag" --repo "phosphorworks/$repo" --json isImmutable --jq .isImmutable)"
               jq -n --arg tag "$tag" --arg sha "$sha" --arg immutable "$immutable" --arg repo "$repo" \
                   '{tag: $tag, sha: $sha, immutable: ($immutable == "true"), repo: $repo}' > "baselines/$name.release.json"
-              if gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --output "baselines/$name.json" 2>/dev/null; then
+              if gh release download "$tag" --repo "phosphorworks/$repo" --pattern "$asset" --output "baselines/$name.json" 2>/dev/null; then
                   echo "$repo $tag:"
                   cat "baselines/$name.json"
               else
@@ -344,13 +344,13 @@ jobs:
                   skip "$repo $tag: a $workflow run is in progress, so no rebuild was started."
                   continue
               fi
-              if [[ "$(gh api "repos/phosphor-works/$repo/releases/latest" --jq .tag_name)" != "$tag" ]]; then
+              if [[ "$(gh api "repos/phosphorworks/$repo/releases/latest" --jq .tag_name)" != "$tag" ]]; then
                   skip "$repo $tag: another release came out during this run."
                   continue
               fi
               rm -rf latest
               mkdir -p latest
-              if ! gh release download "$tag" --repo "phosphor-works/$repo" --pattern "$asset" --dir latest 2>/dev/null \
+              if ! gh release download "$tag" --repo "phosphorworks/$repo" --pattern "$asset" --dir latest 2>/dev/null \
                   || [[ "$(jq -r .pkgrel "latest/$asset")" != "$pkgrel" ]]; then
                   skip "$repo $tag: it was republished during this run."
                   continue
@@ -364,15 +364,15 @@ jobs:
               fi
               version_tag="${tag%-r*}"
               next_tag="$version_tag-r$next"
-              if gh api "repos/phosphor-works/$repo/git/ref/tags/$next_tag" >/dev/null 2>&1; then
-                  if [[ "$(gh api "repos/phosphor-works/$repo/commits/$next_tag" --jq .sha)" != "$sha" ]]; then
+              if gh api "repos/phosphorworks/$repo/git/ref/tags/$next_tag" >/dev/null 2>&1; then
+                  if [[ "$(gh api "repos/phosphorworks/$repo/commits/$next_tag" --jq .sha)" != "$sha" ]]; then
                       echo "::error::$next_tag exists at another commit than $tag ($sha). Resolve it by hand."
                       exit 1
                   fi
               else
                   [[ -n "${RELEASE_TAG_TOKEN:-}" ]] || { echo "::error::The RELEASE_TAG_TOKEN secret is not set."; exit 1; }
-                  echo "Tagging $sha as $next_tag in phosphor-works/$repo"
-                  GH_TOKEN="$RELEASE_TAG_TOKEN" gh api -X POST "repos/phosphor-works/$repo/git/refs" \
+                  echo "Tagging $sha as $next_tag in phosphorworks/$repo"
+                  GH_TOKEN="$RELEASE_TAG_TOKEN" gh api -X POST "repos/phosphorworks/$repo/git/refs" \
                       -f "ref=refs/tags/$next_tag" -f "sha=$sha" >/dev/null
               fi
               echo "Starting $workflow for $next_tag ($moved moved)"

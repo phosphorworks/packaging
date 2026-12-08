@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Lambent
 Upstream-Contact: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
-Source: https://github.com/phosphor-works/Lambent
+Source: https://github.com/phosphorworks/Lambent
 
 Files: *
 Copyright: 2026 Phosphor Works Team

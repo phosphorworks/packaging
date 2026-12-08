@@ -21,7 +21,7 @@ old='(github\.com/|github:|raw\.githubusercontent\.com/)fuddlesworth/PlasmaZones
 files="$(grep -rlE "$old|REPO=\"fuddlesworth/PlasmaZones\"" "$dir" || true)"
 if [[ -n "$files" ]]; then
     while IFS= read -r f; do
-        sed -i -E "s#$old#\\1phosphor-works/PlasmaZones#g; s#REPO=\"fuddlesworth/PlasmaZones\"#REPO=\"phosphor-works/PlasmaZones\"#g" "$f"
+        sed -i -E "s#$old#\\1phosphor-works/PlasmaZones#g; s#REPO=\"fuddlesworth/PlasmaZones\"#REPO=\"phosphorworks/PlasmaZones\"#g" "$f"
         echo "Retargeted $f"
     done <<<"$files"
 fi

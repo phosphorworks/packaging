@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Afterglow
 Upstream-Contact: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
-Source: https://github.com/phosphor-works/Afterglow
+Source: https://github.com/phosphorworks/Afterglow
 
 Files: *
 Copyright: 2026 Phosphor Works Team
