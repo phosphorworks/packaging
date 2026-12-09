@@ -48,7 +48,9 @@ from pathlib import Path
 
 import yaml
 
-PIN_URL = re.compile(r'set\(\w+?_DEP_([\w.-]+)_URL\s+"https://github\.com/phosphorworks/[^"]+"\)')
+# A pin of a phosphor-works repository names its archive under the address of
+# the repositories, ${PHOSPHOR_FORGE}.
+PIN_URL = re.compile(r'set\(\w+?_DEP_([\w.-]+)_URL\s+"\$\{PHOSPHOR_FORGE\}/[^"]+"\)')
 
 
 def load_graph(path):
