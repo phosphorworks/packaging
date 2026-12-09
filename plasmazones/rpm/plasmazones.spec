@@ -4,7 +4,7 @@
 # PlasmaZones RPM Spec File
 # Window snapping, tiling and scrolling for KDE Plasma
 #
-# Requires Plasma 6.7+ (KF6 6.26, Qt 6.10, KWin 6.7+). Builds against 6.7 and 6.8.
+# Requires Plasma 6.7+ (KF6 6.26, Qt 6.11, KWin 6.7+). Builds against 6.7 and 6.8.
 #
 # Build: rpmbuild -ba plasmazones.spec
 # Clean build: mock -r fedora-44-x86_64 plasmazones-3.3.0-1.fc44.src.rpm
@@ -113,7 +113,7 @@ BuildRequires:  ninja-build
 
 # Qt6
 %if 0%{?suse_version}
-BuildRequires:  cmake(Qt6Core) >= 6.10.0
+BuildRequires:  cmake(Qt6Core) >= 6.11.0
 BuildRequires:  cmake(Qt6DBus)
 BuildRequires:  cmake(Qt6Gui)
 BuildRequires:  cmake(Qt6Qml)
@@ -128,7 +128,7 @@ BuildRequires:  qt6-core-private-devel
 BuildRequires:  qt6-gui-private-devel
 BuildRequires:  vulkan-devel
 %else
-BuildRequires:  qt6-qtbase-devel >= 6.10.0
+BuildRequires:  qt6-qtbase-devel >= 6.11.0
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qttools-devel
@@ -205,7 +205,7 @@ BuildRequires:  systemd-rpm-macros
 # Runtime dependencies — RPM auto-generates most from sonames;
 # explicit Requires ensure minimum versions on Fedora.
 %if !0%{?suse_version}
-Requires:       qt6-qtbase >= 6.10.0
+Requires:       qt6-qtbase >= 6.11.0
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtshadertools
 Requires:       kf6-kirigami >= 6.26.0
@@ -213,7 +213,7 @@ Requires:       kf6-kcmutils >= 6.26.0
 # The KWin effect links KColorScheme. Soname autoreq already pulls the
 # library in; this line only states the 6.26.0 parity floor.
 Requires:       kf6-kcolorscheme >= 6.26.0
-Requires:       qt6-qtwayland >= 6.10.0
+Requires:       qt6-qtwayland >= 6.11.0
 # KWin: minimum version, NOT an exact patch pin.
 #
 # An exact `kwin = <built-version>` pin holds the ENTIRE desktop hostage on
