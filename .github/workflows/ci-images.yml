@@ -81,11 +81,15 @@ jobs:
           DISTRO: ${{ matrix.distro }}
         run: |
           set -euo pipefail
+          # The source label links the package to this repository: the package
+          # takes its visibility (public) and its Actions access. Without the
+          # link, the registry refuses to create the package.
+          source="--label=org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           if [ "$DISTRO" = fedora ]; then
             tag="ghcr.io/phosphorworks/ci-fedora:$FEDORA_VERSION"
-            docker build --build-arg "FEDORA_VERSION=$FEDORA_VERSION" -t "$tag" images/fedora
+            docker build "$source" --build-arg "FEDORA_VERSION=$FEDORA_VERSION" -t "$tag" images/fedora
           else
             tag="ghcr.io/phosphorworks/ci-arch:latest"
-            docker build -t "$tag" images/arch
+            docker build "$source" -t "$tag" images/arch
           fi
           docker push "$tag"
