@@ -57,6 +57,7 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # PHOSPHOR_DEPS_ARCHIVES, which checks each archive against its SHA-256 before
 # unpacking it, so the build never reaches the network. rpm has no hash field
 # of its own, so the hash is in the comment above each Source line.
+# pinned-archives: rpm-sources
 # Luau and jsoncons are bundled copies, so declare the bundled provides per
 # Fedora's bundled-library policy, which lets security tooling track CVEs
 # against them. jsoncons is header-only, which does not exempt it: its code
