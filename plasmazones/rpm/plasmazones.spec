@@ -269,7 +269,7 @@ Features:
 # request against Arch stable (KWin 6.8), and builds the KWin effect's 6.7 half
 # against nixpkgs (KWin 6.7) in the Nix jobs. Worth remembering when
 # changing the KWin floor: this is the path that compiles against Fedora's and
-# openSUSE's KWin, so it proves the build rather than the behaviour.
+# openSUSE's KWin, so it proves the build rather than the behavior.
 #
 # %%autosetup above unpacks Source0 only. The other sources stay archives in
 # the source directory, where PHOSPHOR_DEPS_ARCHIVES points CMake.

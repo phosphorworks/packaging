@@ -76,7 +76,7 @@ permissions:
 concurrency:
   group: plasmazones-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.build_only == 'true' && format('build-only-{0}', github.event.inputs.tag) || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
   # Only a new push to the same pull request cancels a run. A release run is
-  # never cancelled.
+  # never canceled.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -510,7 +510,7 @@ jobs:
         run: |
           set -euo pipefail
           # The third argument is the package revision, but do not rely on the
-          # generator honouring it. The generator is a separate script, and a
+          # generator honoring it. The generator is a separate script, and a
           # change to how it reads its arguments must not change the version
           # of a package without a failure.
           bash packaging/generate-changelog.sh debian "" "$PKGREL"
@@ -528,7 +528,7 @@ jobs:
           echo "Debian version: $GOT"
 
       # The compiler cache. Each package build restores the newest cache saved
-      # for its flavour (distro, release and architecture). Every run of this
+      # for its flavor (distro, release and architecture). Every run of this
       # workflow starts from a branch of this repository (the schedule, a
       # workflow_dispatch and a repository_dispatch all run on the default
       # branch), so each one saves into a scope that later runs can read. The
@@ -2564,7 +2564,7 @@ jobs:
       # debian/rules names one location for both.
       #
       # git archive of HEAD, so the tree is the tag's and none of this job's
-      # stamping or recipes, and every entry this step adds is normalised (owner, mode,
+      # stamping or recipes, and every entry this step adds is normalized (owner, mode,
       # mtime from the tagged commit, gzip -n), so re-running the same tag
       # builds the same bytes and the commit step still finds nothing to do.
       #

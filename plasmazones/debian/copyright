@@ -117,7 +117,7 @@ License: CC-BY-SA-4.0
 # The shader packs commit, pinned beside them. The package installs its packs/
 # tree (shader source and metadata) under /usr/share/phosphor-works/shaders and
 # its curves to /usr/share/phosphor-works/curves. The packs carry their own
-# REUSE licensing, which this stanza summarises. Most surface, animation and
+# REUSE licensing, which this stanza summarizes. Most surface, animation and
 # pointer shaders, their shared contracts and all metadata are
 # LGPL-2.1-or-later. The overlay family, the seven GPL surface shaders and the
 # animation ports of Burn-My-Windows and niri-shader-collection are
