@@ -80,8 +80,8 @@ Source5:        https://github.com/phosphorworks/phosphor-shader-packs/archive/0
 # The phosphor-components commit, pinned in the same file: the QML components
 # the overlays, settings app and editor draw with, built from it into the
 # executables, and its catalogs.
-# phosphor-components-83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz sha256 0e95fc03d178e0a11c9df6a174d2408ed0dd4d6a623a4596c3fca126e16035b5
-Source6:        https://github.com/phosphorworks/phosphor-components/archive/83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz#/phosphor-components-83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz
+# phosphor-components-f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz sha256 00304b8d82ac4af74beda6718c4b73f54e8c2ce4d6dff45bd221903927316dc2
+Source6:        https://github.com/phosphorworks/phosphor-components/archive/f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz#/phosphor-components-f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz
 # The phosphor-engine-libs commit, pinned in the same file: the placement
 # engines, their models and the engine runtime, built from it on the
 # phosphor-libs tree above and installed with the package.
