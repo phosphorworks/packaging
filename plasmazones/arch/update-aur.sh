@@ -41,10 +41,10 @@ sed -i "s/^pkgver=.*/pkgver=$VERSION/" "$PKGBUILD"
 
 # Update the package hash. Anchored on the sha256sums=(...) array rather
 # than on a bare hash-shaped line, and it rewrites only the FIRST entry, which
-# is the release tarball's (source[0]). The source PKGBUILDs list the pinned
-# dependency archives after it, each with its literal hash that
-# PlasmaZones' check-conventions.py holds to cmake/PlasmaZonesDependencies.cmake, so those
-# entries pass through untouched. Same rewrite the release workflow's AUR
+# is the release tarball's (source[0]). A PKGBUILD that tools/recipe-pins.py
+# wrote from cmake/PlasmaZonesDependencies.cmake lists the pinned dependency
+# archives after it, each with its hash, so those entries pass through
+# untouched. Run it on such a PKGBUILD, not on one with marker lines. Same rewrite the release workflow's AUR
 # publish steps use, so keep the two in step. The previous sed pair dropped the
 # array's closing paren on the single-line form, leaving a PKGBUILD that makepkg
 # could not source at all.

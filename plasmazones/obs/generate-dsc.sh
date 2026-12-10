@@ -28,8 +28,8 @@
 # workflow's publish-obs job builds (the tag's tree plus the pinned dependency
 # archives at packaging/deps, where debian/rules points CMake) and commits
 # beside this file. The line is required, not a preference: download_files
-# also fetches the spec's Source0, Source1 and Source2 into the same package
-# for the RPM targets, and without it debtransform finds four tarballs and
+# also fetches every Source of the spec into the same package for the RPM
+# targets, and without it debtransform finds several tarballs and
 # aborts rather than guess. publish-obs checks that the name here is the file
 # it built.
 

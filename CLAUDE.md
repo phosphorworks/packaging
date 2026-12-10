@@ -93,6 +93,8 @@ lambent/, afterglow/                  — the build-only recipes of Lambent and 
 graph.yml                             — the packages, the channels, and the KWin and Qt versions they depend on
 tools/rebuild-plan.py                 — the plan of the rebuild watch, from graph.yml, the probes and the baselines
 tools/test_rebuild_plan.py            — its tests
+tools/recipe-pins.py                  — writes the archives that an app tree pins into its recipes
+tools/test_recipe_pins.py             — its tests
 ```
 
 The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR
@@ -110,7 +112,10 @@ package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasma
 | `pull_request` that changes the workflow or `plasmazones/` | Every package build, the Nix build and the release job up to "Create Release", from the PlasmaZones branch of the same name when there is one and from the default branch otherwise. Nothing is published. |
 
 Each job checks out PlasmaZones at the tag and copies `plasmazones/` of this repository to `packaging/` in that tree,
-so the recipes run with the same paths as in the source tree of the package. A tree that already has
+so the recipes run with the same paths as in the source tree of the package. Then `tools/recipe-pins.py` writes the
+archives that `cmake/PlasmaZonesDependencies.cmake` of that tree pins, and those of its phosphor-libs commit, into the
+recipes. So each tag builds and publishes with its own pins, also a tag of a release branch, and the AUR PKGBUILD and
+`.SRCINFO` and the OBS spec name the archives of the tag. A tree that already has
 `packaging/rpm/plasmazones.spec` keeps its own recipes. A dispatch from a tag push for a
 revision tag (`v<version>-r<N>`) is a no-op: the rebuild watch cuts that tag and starts the run that ships it.
 
@@ -152,16 +157,22 @@ repositories, so each value is set once. GitHub never shows a value again: set o
 Nothing here builds on its own. The release workflow builds the packages in CI. To build one package by hand, copy
 `plasmazones/` to `packaging/` in a PlasmaZones checkout and run the steps of its job in `plasmazones-release.yml`.
 
-The checks of the recipes are PlasmaZones' `dep5`, `dep-pins` and `recipe-prose` rules. They read this checkout
-through `PLASMAZONES_PACKAGING_DIR`, or as `../packaging` beside a PlasmaZones checkout:
+The checks of the recipes are PlasmaZones' `dep5` and `recipe-prose` rules. They read this checkout through
+`PLASMAZONES_PACKAGING_DIR`, or as `../packaging` beside a PlasmaZones checkout:
 
 ```bash
-PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/tools/check-conventions.py --rules dep5,dep-pins,recipe-prose
+PLASMAZONES_PACKAGING_DIR=$PWD python3 ../PlasmaZones/tools/check-conventions.py --rules dep5,recipe-prose
 ```
 
 `plasmazones-recipes.yml` runs them on every pull request and push, against the PlasmaZones branch of the same name
 when there is one and against `main` otherwise. PlasmaZones' CI runs them against this repository the same way.
-`workspace/tools/sync --check` also checks each archive that a recipe bundles against the pins of the app.
+It also runs the tests of `tools/recipe-pins.py` (`python3 -I tools/test_recipe_pins.py`, which reads the pin files
+of a PlasmaZones checkout at `../PlasmaZones` or `PLASMAZONES_DIR`), and writes the pins of PlasmaZones into a copy of
+the recipes. To see a recipe with its pins, write them into a copy:
+
+```bash
+cp -a plasmazones /tmp/recipes && python3 tools/recipe-pins.py --source ../PlasmaZones /tmp/recipes
+```
 
 `app-packages.yml` builds the recipes of Lambent and Afterglow on Debian testing, Fedora 44 and Arch, from the default
 branch of each app, or from the branch of the same name in a change set. It installs each package in a clean
@@ -180,10 +191,11 @@ PyYAML).
 
 ### Rules for recipes
 
-- Every recipe repeats each pin of the repo it packages exactly: version, URL and SHA-256. `plasmazones-recipes.yml`
-  and `tools/sync --check` of the workspace enforce that, including the archives of the phosphor-libs commit that a
-  recipe bundles (workspace#46).
-- A recipe change that needs a change in the app (a pin bump, a new file in `debian/copyright`) is a change set: the
+- A recipe names no archive that the app pins. It has a `# pinned-archives: <kind>` marker line in place of the
+  archives, and `tools/recipe-pins.py` replaces it before a build or a publish (the kinds are in the script). A pin
+  bump in an app needs no change here. `PKGBUILD.git` downloads the archives in `prepare()` with the fetch script of
+  the app, because it builds a commit that is not known before the clone.
+- A recipe change that needs a change in the app (a new file in `debian/copyright`) is a change set: the
   same branch name here and in the app.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
 - The COPR package of PlasmaZones still clones `github.com/fuddlesworth/PlasmaZones`. Fix its clone URL in COPR's

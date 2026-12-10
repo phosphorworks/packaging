@@ -2,13 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The recipes in plasmazones/ repeat facts of the PlasmaZones tree: each
-# archive pin of cmake/PlasmaZonesDependencies.cmake (and of the phosphor-libs
-# tree it pins), and the license and holders of each file (debian/copyright).
-# PlasmaZones' tools/check-conventions.py holds them to it with its dep5,
-# dep-pins and recipe-prose rules, and PlasmaZones' CI runs them against this
-# repository. This workflow runs the same rules on a change here, so a recipe
-# that disagrees with PlasmaZones fails on either side.
+# The recipes in plasmazones/ repeat one fact of the PlasmaZones tree: the
+# license and holders of each file (debian/copyright). PlasmaZones'
+# tools/check-conventions.py holds them to it with its dep5 and recipe-prose
+# rules, and PlasmaZones' CI runs them against this repository. This workflow
+# runs the same rules on a change here, so a recipe that disagrees with
+# PlasmaZones fails on either side.
+#
+# The recipes name no archive pin. The release workflow writes the pins of the
+# tree that it builds into them (tools/recipe-pins.py). This workflow runs the
+# tests of that script, and writes the pins of PlasmaZones into a copy of the
+# recipes, so a recipe whose markers the script cannot fill fails here.
 #
 # A change set has one branch name in each repository, so a pull request is
 # checked against the PlasmaZones branch of its own name when there is one,
@@ -68,7 +72,33 @@ jobs:
       - name: Check the recipes
         env:
           PLASMAZONES_PACKAGING_DIR: ${{ github.workspace }}/packaging
-        run: python3 PlasmaZones/tools/check-conventions.py --rules dep5,dep-pins,recipe-prose
+        run: python3 PlasmaZones/tools/check-conventions.py --rules dep5,recipe-prose
+
+      # The tests read the pin file of PlasmaZones at the tag v3.6.0 and at
+      # the heads of main and v3.6.
+      - name: Fetch the PlasmaZones refs that the tests read
+        run: |
+          git -C PlasmaZones fetch --no-tags --depth=1 origin \
+              +refs/tags/v3.6.0:refs/tags/v3.6.0 \
+              +refs/heads/main:refs/remotes/origin/main \
+              +refs/heads/v3.6:refs/remotes/origin/v3.6
+
+      - name: Test tools/recipe-pins.py
+        env:
+          PLASMAZONES_DIR: ${{ github.workspace }}/PlasmaZones
+        run: python3 -I packaging/tools/test_recipe_pins.py
+
+      # The same step as "Put the recipes in the source tree" of the release
+      # workflow, on a copy, against the PlasmaZones branch picked above.
+      - name: Write the pins of PlasmaZones into the recipes
+        run: |
+          set -euo pipefail
+          cp -a packaging/plasmazones recipes
+          python3 packaging/tools/recipe-pins.py --source PlasmaZones recipes
+          for f in recipes/arch/PKGBUILD; do
+              bash -c 'source "$1" && [[ ${#source[@]} -eq ${#sha256sums[@]} ]]' _ "$f" ||
+                  { echo "::error::$f has a sha256sums array that does not match its source array"; exit 1; }
+          done
 
   # The release workflow builds a 3.5.x tag with the recipes that the tag
   # carries, after retarget-tree-recipes.sh points their URLs at
