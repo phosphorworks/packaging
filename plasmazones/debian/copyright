@@ -8,7 +8,7 @@ Copyright: 2024-2026 Phosphor Works Team
 License: GPL-3.0-or-later
 
 # Files whose own SPDX-FileCopyrightText names a holder the catch-all above
-# does not. Licence is unchanged; only the credit differs, and dropping it in
+# does not. License is unchanged; only the credit differs, and dropping it in
 # the packaging metadata would assert sole authorship of someone else's work.
 #
 # mesh_sim is a port of KWin's wobblywindows spring model, so the upstream
@@ -35,7 +35,7 @@ Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
 
 # AppStream metadata. Both files declare CC0-1.0 in their own headers, which is
-# the usual licence for distro metadata so downstreams can redistribute and
+# the usual license for distro metadata so downstreams can redistribute and
 # translate it freely.
 Files: editor/data/org.phosphor_works.PlasmaZones.Editor.metainfo.xml
        settings/data/org.phosphor_works.Facet.metainfo.xml
@@ -145,9 +145,9 @@ Files: debian/*
 Copyright: 2026 Phosphor Works Team
 License: GPL-3.0-or-later
 
-# The two FSF licence texts we SHIP (the RPM spec lists both under %license).
+# The two FSF license texts we SHIP (the RPM spec lists both under %license).
 # They are Free Software Foundation documents, not ours, and their own terms are
-# verbatim-copying-only rather than the licence they happen to contain — so
+# verbatim-copying-only rather than the license they happen to contain — so
 # declaring the LGPL text as GPL-3.0-or-later was wrong twice over. Like the
 # file above they carry no SPDX tag, so the dep5 rule is blind to them and the
 # catch-all had been asserting our copyright over someone else's document.
