@@ -8,7 +8,7 @@
 # to the version in Afterglow's project() call and puts the source tarball next
 # to this file, so makepkg does not download the tag.
 #
-# Requires Qt 6.10.
+# Requires Qt 6.11.
 
 pkgname=afterglow
 pkgver=0.0.0

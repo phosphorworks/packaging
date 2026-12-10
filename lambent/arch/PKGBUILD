@@ -8,7 +8,7 @@
 # the version in Lambent's project() call and puts the source tarball next to
 # this file, so makepkg does not download the tag.
 #
-# Requires Qt 6.10 and KF6 6.26.
+# Requires Qt 6.11 and KF6 6.26.
 
 pkgname=lambent
 pkgver=0.0.0

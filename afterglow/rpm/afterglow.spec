@@ -8,7 +8,7 @@
 # sets Version to the version in Afterglow's project() call, and publishes
 # nothing.
 #
-# Requires Qt 6.10.
+# Requires Qt 6.11.
 
 Name:           afterglow
 Version:        0.0.0
@@ -76,7 +76,7 @@ BuildRequires:  pkgconf-pkg-config
 # phosphor-libs configures with KDE's CMake modules.
 BuildRequires:  extra-cmake-modules
 BuildRequires:  pkgconfig(wayland-scanner)
-BuildRequires:  qt6-qtbase-devel >= 6.10.0
+BuildRequires:  qt6-qtbase-devel >= 6.11.0
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtshadertools-devel
