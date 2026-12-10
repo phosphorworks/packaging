@@ -32,26 +32,16 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # gives the source directory to CMake as PHOSPHOR_DEPS_ARCHIVES, which checks
 # each archive against its pin before it unpacks it, so the build never reaches
 # the network. rpm has no hash field, so the hash is in the comment above each
-# Source line. tools/sync --check of the workspace repository reports a URL or
-# a hash here that no pin names. Move them together with the pins.
-# phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz sha256 1c36ad5707050cf07460d1601bf4ae5d7771cb3d5b72f8e46f2f7b0c1a9d994e
-Source1:        https://github.com/phosphorworks/phosphor-libs/archive/f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz#/phosphor-libs-f27bc9f04baa21f1ad9cd13dcb35150399f08587.tar.gz
-# phosphor-shell-libs-6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz sha256 b786cfcdbef9ad66a1de25e139be0e2d02a470f3e32de2538b9142abcdbc4611
-Source2:        https://github.com/phosphorworks/phosphor-shell-libs/archive/6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz#/phosphor-shell-libs-6028d83155be74d53968b2191cb449aa4c62c52d.tar.gz
-# phosphor-engine-libs-646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz sha256 ea4e07bf509bb45beb651b9896216ca1ba692b3cd7cd4659f8876715291fb5fb
-Source3:        https://github.com/phosphorworks/phosphor-engine-libs/archive/646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz#/phosphor-engine-libs-646fab8fc8e23729b51ef634a0abdc3cf06e1cfe.tar.gz
-# phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz sha256 bd8d6feafe05118f369c243cdbc94082f7d74570d9d198ed07af6e9a1d1dddea
-Source4:        https://github.com/phosphorworks/phosphor-shader-packs/archive/cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz#/phosphor-shader-packs-cd6bab31f2c82ea284984ceb216c696ca9f76107.tar.gz
-# phosphor-branding-0.3.1.tar.gz sha256 d6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094
-Source5:        https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz#/phosphor-branding-0.3.1.tar.gz
-# luau-0.745.tar.gz sha256 53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248
-Source6:        https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz#/luau-0.745.tar.gz
-# jsoncons-1.10.0.tar.gz sha256 c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1
-Source7:        https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz#/jsoncons-1.10.0.tar.gz
+# Source line. This spec names none of them: before a build,
+# tools/recipe-pins.py of this repository replaces the "pinned-archives"
+# marker lines with one Source line for each archive and the bundled()
+# provides with the versions of the pins, from the pin files of the source
+# tree that is built.
+# pinned-archives: rpm-sources
 # Fedora's policy for bundled libraries: security tools track it. The tree of
 # phosphor-libs configures with Luau, but no library that Lambent installs
 # holds it.
-Provides:       bundled(jsoncons) = 1.10.0
+# pinned-archives: rpm-provides jsoncons
 
 ExclusiveArch:  x86_64 aarch64
 

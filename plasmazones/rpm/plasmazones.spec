@@ -31,7 +31,7 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 # for distro metadata, so downstreams can redistribute and translate it freely.
 #
 # BSD-3-Clause covers the Hyprland vibrancy block in the surface packs'
-# shared/surface_color.glsl (Source5), which is installed as source and declares
+# shared/surface_color.glsl, which is installed as source and declares
 # LGPL-2.1-or-later AND BSD-3-Clause. 0BSD is absent because the Arch
 # LICENSE file is not part of the source and is not installed.
 #
@@ -44,51 +44,26 @@ License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND B
 URL:            https://github.com/phosphorworks/PlasmaZones
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
-# Luau and jsoncons: the release archives pinned (version, URL and SHA-256) by
-# the phosphor-libs commit below, in its cmake/PhosphorDependencies.cmake,
-# fetched as sources of their own and built
-# into the shipped objects. The #/ fragment stores each under the file name
-# CMake looks for, and %%build hands the source directory to CMake as
-# PHOSPHOR_DEPS_ARCHIVES, which checks each archive against the SHA-256 below
-# before unpacking it, so the build never reaches the network. rpm has no hash
-# field of its own, so the hash sits in the comment beside its Source line,
-# and the dep-pins rule of PlasmaZones' check-conventions.py fails when a URL or hash here stops
-# matching the pin. Bump them together.
-#
-# Both are bundled copies, so declare the bundled provides per Fedora's
-# bundled-library policy, which lets security tooling track CVEs against them.
-# jsoncons is header-only, which does not exempt it: its code still lands in
-# libPhosphorFsLoader. Keep both versions in step with the pins.
-# luau-0.745.tar.gz sha256 53c22773bace6cabbabaead576fbc08d11a0317fce11a3dbf9d027dda6849248
-Source1:        https://github.com/luau-lang/luau/archive/refs/tags/0.745.tar.gz#/luau-0.745.tar.gz
-# jsoncons-1.10.0.tar.gz sha256 c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1
-Source2:        https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz#/jsoncons-1.10.0.tar.gz
-# The suite's branding release, whose icons the build installs. Not code, so no
-# bundled() provide.
-# phosphor-branding-0.3.1.tar.gz sha256 d6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094
-Source3:        https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz#/phosphor-branding-0.3.1.tar.gz
-# The phosphor-libs commit PlasmaZones builds against, pinned in
-# cmake/PlasmaZonesDependencies.cmake. Its libraries are built from it and
-# installed with the package. Luau and jsoncons above are the archives that
-# commit pins in its own cmake/PhosphorDependencies.cmake.
-# phosphor-libs-00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz sha256 14ce6b73d00ee7ceb07f402198ecf58cd55d003b1070d664f88e22d650a2bca8
-Source4:        https://github.com/phosphorworks/phosphor-libs/archive/00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz#/phosphor-libs-00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz
-# The surface decoration packs commit, pinned in the same file. Shader source
-# and metadata the build installs as data, so no bundled() provide.
-# phosphor-shader-packs-8ce88532654a861aec5a7d34e90a7151cad6fffa.tar.gz sha256 5038409bd91e5edef5d0c148e29d6d9764c4a636d69b039267bd27dd9939e48f
-Source5:        https://github.com/phosphorworks/phosphor-shader-packs/archive/8ce88532654a861aec5a7d34e90a7151cad6fffa.tar.gz#/phosphor-shader-packs-8ce88532654a861aec5a7d34e90a7151cad6fffa.tar.gz
-# The phosphor-components commit, pinned in the same file: the QML components
-# the overlays, settings app and editor draw with, built from it into the
-# executables, and its catalogs.
-# phosphor-components-f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz sha256 00304b8d82ac4af74beda6718c4b73f54e8c2ce4d6dff45bd221903927316dc2
-Source6:        https://github.com/phosphorworks/phosphor-components/archive/f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz#/phosphor-components-f5c21df9d79edab7d54213c0b3811967771f2277.tar.gz
-# The phosphor-engine-libs commit, pinned in the same file: the placement
-# engines, their models and the engine runtime, built from it on the
-# phosphor-libs tree above and installed with the package.
-# phosphor-engine-libs-6c9c0c4e494335f29612c67c89a8de24a8338712.tar.gz sha256 80a9e13b487b5535e5f2c08be750544508714c3365622c6e5290fd2898a4efb9
-Source7:        https://github.com/phosphorworks/phosphor-engine-libs/archive/6c9c0c4e494335f29612c67c89a8de24a8338712.tar.gz#/phosphor-engine-libs-6c9c0c4e494335f29612c67c89a8de24a8338712.tar.gz
-Provides:       bundled(luau) = 0.745
-Provides:       bundled(jsoncons) = 1.10.0
+# The archives the build compiles in or installs: the phosphor-libs,
+# phosphor-engine-libs and phosphor-components commits, the branding release
+# and the shader packs commit that cmake/PlasmaZonesDependencies.cmake pins
+# (version, URL and SHA-256), and Luau and jsoncons, which the pinned
+# phosphor-libs commit pins in its own cmake/PhosphorDependencies.cmake. This
+# spec names none of them. The marker line below is replaced with one Source
+# line for each archive before the spec is built or published, from the pin
+# files of the tree that is built (tools/recipe-pins.py of the packaging
+# repository). The #/ fragment stores each archive under the file name CMake
+# looks for, and %%build hands the source directory to CMake as
+# PHOSPHOR_DEPS_ARCHIVES, which checks each archive against its SHA-256 before
+# unpacking it, so the build never reaches the network. rpm has no hash field
+# of its own, so the hash is in the comment above each Source line.
+# Luau and jsoncons are bundled copies, so declare the bundled provides per
+# Fedora's bundled-library policy, which lets security tooling track CVEs
+# against them. jsoncons is header-only, which does not exempt it: its code
+# still lands in libPhosphorFsLoader. The marker line is replaced with one
+# Provides line for each, with the version of its pin. The branding release
+# and the shader packs are data, not code, so they get no bundled() provide.
+# pinned-archives: rpm-provides luau jsoncons
 
 # Plasma 6 / Wayland only
 ExclusiveArch:  x86_64 aarch64
@@ -296,7 +271,7 @@ Features:
 # changing the KWin floor: this is the path that compiles against Fedora's and
 # openSUSE's KWin, so it proves the build rather than the behaviour.
 #
-# %%autosetup above unpacks Source0 only. Source1 to Source7 stay archives in
+# %%autosetup above unpacks Source0 only. The other sources stay archives in
 # the source directory, where PHOSPHOR_DEPS_ARCHIVES points CMake.
 %cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -336,8 +311,8 @@ echo ""
 %license LICENSES/LGPL-2.1-or-later.txt
 # The notices of the code the Phosphor libraries compile in, which their
 # CMake installs into PlasmaZones' licence directory (PHOSPHOR_EMBED_APP): the
-# MIT licences of the bundled Luau runtime (Source1) and of Lua, from which it
-# derives, the BSL-1.0 licence of the bundled jsoncons headers (Source2), and
+# MIT licences of the bundled Luau runtime and of Lua, from which it
+# derives, the BSL-1.0 licence of the bundled jsoncons headers, and
 # the MIT and HPND-sell-variant notices of the Wayland protocols that
 # phosphor-wayland compiles into its library and QPA plugin.
 %license %{_datadir}/licenses/%{name}/LICENSE.Luau

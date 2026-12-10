@@ -7,8 +7,11 @@
 # from plasmazones/ of this repository, at the commit this run started from.
 # Each job that needs a recipe checks out both, and then puts the recipes at
 # packaging/ in the PlasmaZones tree ("Put the recipes in the source tree"), so
-# every path below is the same as in the source tree of the package. A 3.5.x
-# tag carries recipes of its own there, and keeps them.
+# every path below is the same as in the source tree of the package. The
+# recipes of this repository name no archive pin: that step writes the pins of
+# the tree into them (tools/recipe-pins.py), so a tag of a release branch is
+# built and published with its own pins. A 3.5.x tag carries recipes of its
+# own there, and keeps them.
 #
 # The GitHub release is made on phosphorworks/PlasmaZones. The Actions token
 # of this repository cannot write there, so the release job uses the
@@ -35,6 +38,7 @@ on:
     paths:
       - .github/workflows/plasmazones-release.yml
       - plasmazones/**
+      - tools/recipe-pins.py
   workflow_dispatch:
     inputs:
       tag:
@@ -393,7 +397,8 @@ jobs:
           # git so actions/checkout does a real clone rather than falling back
           # to the REST tarball; dpkg-dev so `apt-get build-dep` can read the
           # source package below.
-          apt_install_with_retry git ca-certificates dpkg-dev fakeroot ccache
+          # python3 for tools/recipe-pins.py in "Put the recipes in the source tree".
+          apt_install_with_retry git ca-certificates dpkg-dev fakeroot ccache python3
 
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
@@ -405,7 +410,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -413,6 +420,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -428,6 +439,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -682,7 +694,8 @@ jobs:
 
     steps:
       - name: Install prerequisites
-        run: dnf install -y git rpm-build rpmdevtools ccache
+        # python3 for tools/recipe-pins.py in "Put the recipes in the source tree".
+        run: dnf install -y git rpm-build rpmdevtools ccache python3
 
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
@@ -694,7 +707,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -702,6 +717,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -717,6 +736,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -954,7 +974,8 @@ jobs:
                   zypper -n install --allow-downgrade "$@"
               fi
           }
-          install_with_retry git rpm-build rpmdevtools ccache
+          # python3 for tools/recipe-pins.py in "Put the recipes in the source tree".
+          install_with_retry git rpm-build rpmdevtools ccache python3
 
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
@@ -966,7 +987,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -974,6 +997,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -989,6 +1016,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -1192,7 +1220,8 @@ jobs:
       - name: Install prerequisites
         run: |
           pacman -Syu --noconfirm
-          pacman -S --noconfirm git tar ccache
+          # python for tools/recipe-pins.py in "Put the recipes in the source tree".
+          pacman -S --noconfirm git tar ccache python
 
       - name: Check out PlasmaZones
         uses: actions/checkout@v7
@@ -1204,7 +1233,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -1212,6 +1243,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -1227,6 +1262,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -1390,7 +1426,8 @@ jobs:
       - name: Setup build environment
         run: |
           pacman -Syu --noconfirm
-          pacman -S --noconfirm base-devel git sudo namcap ccache
+          # python for tools/recipe-pins.py in "Put the recipes in the source tree".
+          pacman -S --noconfirm base-devel git sudo namcap ccache python
 
           # Create non-root user (makepkg refuses to run as root)
           useradd -m builder
@@ -1406,7 +1443,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -1414,6 +1453,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -1429,6 +1472,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -1710,7 +1754,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -1718,6 +1764,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -1733,6 +1783,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -2025,7 +2076,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -2033,6 +2086,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -2048,6 +2105,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -2203,9 +2261,10 @@ jobs:
           # Calculate the release tarball's hash and write it into the FIRST
           # sha256sums entry, the one for source[0], which the PKGBUILD leaves
           # as 'SKIP'. The entries after it pin the dependency archives by
-          # their literal hashes, which PlasmaZones' check-conventions.py holds
-          # to cmake/PlasmaZonesDependencies.cmake and the pinned phosphor-libs
-          # tree, so the rewrite passes them through untouched. Same rewrite as packaging/arch/update-aur.sh.
+          # their hashes, which "Put the recipes in the source tree" wrote from
+          # cmake/PlasmaZonesDependencies.cmake of this tag and its pinned
+          # phosphor-libs tree, so the rewrite passes them through untouched.
+          # Same rewrite as packaging/arch/update-aur.sh.
           # A PKGBUILD from a tag that predates those archives has the
           # single-line one-entry form, which the rewrite also takes.
           #
@@ -2352,7 +2411,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: .packaging
-          sparse-checkout: plasmazones
+          sparse-checkout: |
+            plasmazones
+            tools
 
       # A tag from before the move carries its own recipes at packaging/.
       # They describe the install layout of that tag, so they stay, and the
@@ -2360,6 +2421,10 @@ jobs:
       # recipes of this repository describe the layout of PlasmaZones' default
       # branch, and a 3.5.x tag does not install to that layout.
       # PLASMAZONES_RECIPES tells the later steps which recipes are in use.
+      # The recipes of this repository name no archive pin. tools/recipe-pins.py
+      # writes the archives that cmake/PlasmaZonesDependencies.cmake of this
+      # tree pins, and those of its phosphor-libs commit, into them, so every
+      # recipe built or published here carries the pins of the tree it builds.
       # The checkout goes away again, so that no step packs it into a source
       # tarball.
       - name: Put the recipes in the source tree
@@ -2375,6 +2440,7 @@ jobs:
           else
               mkdir -p packaging
               cp -a .packaging/plasmazones/. packaging/
+              python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
           rm -rf .packaging
@@ -2483,7 +2549,7 @@ jobs:
       # packaging/deps, where debian/rules points CMake as
       # PHOSPHOR_DEPS_ARCHIVES. OBS builds offline, so the archives have to
       # arrive as sources, and the RPM targets get theirs that way:
-      # download_files fetches the spec's Source1 and Source2 next to Source0.
+      # download_files fetches every Source of the spec next to Source0.
       # The Debian targets cannot take them the same way. debtransform takes
       # exactly one source tarball and has no component tarballs. Its one
       # flat-file route (DEBTRANSFORM-FILES) writes the files into the debian
