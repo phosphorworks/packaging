@@ -105,7 +105,7 @@ grep -E "^(pkgver|pkgrel|_release|sha256sums)" "$PKGBUILD" | head -6
 # Generate .SRCINFO
 if command -v makepkg &> /dev/null; then
     echo "Generating .SRCINFO..."
-    # -p, because every other step honours "$PKGBUILD" and a bare makepkg
+    # -p, because every other step honors "$PKGBUILD" and a bare makepkg
     # reads ./PKGBUILD. Called as documented with PKGBUILD.bin or
     # PKGBUILD.git, this generated .SRCINFO from a different file, or
     # errored under set -e with .SRCINFO already truncated by the >.

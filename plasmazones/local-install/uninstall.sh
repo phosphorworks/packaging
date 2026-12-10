@@ -57,7 +57,7 @@ echo ""
 read -p "Proceed with uninstallation? [y/N] " -n 1 -r
 echo
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-    echo "Uninstallation cancelled."
+    echo "Uninstallation canceled."
     exit 0
 fi
 
