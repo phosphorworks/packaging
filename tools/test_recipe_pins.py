@@ -253,6 +253,11 @@ class RecipesTest(unittest.TestCase):
         for path in recipes:
             text = rp.render(path.read_text(), self.ARCHIVES, str(path))
             self.assertFalse([line for line in text.splitlines() if rp.MARKER.match(line)], path)
+            if path.suffix == '.spec':
+                # OBS fetches only the Source lines of the spec, and its build has no network: every archive
+                # must be a Source line.
+                for item in self.ARCHIVES:
+                    self.assertIn(f'#/{item.file}\n', text, f'{path}: no Source line for {item.file}')
             if path.name == 'PKGBUILD' and shutil.which('bash'):
                 counts = subprocess.run(['bash', '-c', 'source /dev/stdin; '
                                          'echo "${#source[@]} ${#sha256sums[@]} ${#noextract[@]}"'],
