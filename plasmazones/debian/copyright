@@ -42,11 +42,12 @@ Files: editor/data/org.phosphor_works.PlasmaZones.Editor.metainfo.xml
 Copyright: 2026 Phosphor Works Team
 License: CC0-1.0
 
-# The editor settings and the contributing guide that every phosphor-works
-# repository shares, written by the workspace repository's tools/sync with a
-# CC0-1.0 header.
+# The editor settings, the contributing guide and the list of British
+# spellings that the phosphor-works repositories share, written by the
+# workspace repository's tools/sync with a CC0-1.0 header.
 Files: .editorconfig
        CONTRIBUTING.md
+       tools/british-spelling.txt
 Copyright: 2026 Phosphor Works Team
 License: CC0-1.0
 
