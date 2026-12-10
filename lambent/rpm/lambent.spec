@@ -7,7 +7,7 @@
 # packaging repository builds this recipe from Lambent's default branch, sets
 # Version to the version in Lambent's project() call, and publishes nothing.
 #
-# Requires Qt 6.10 and KF6 6.26.
+# Requires Qt 6.11 and KF6 6.26.
 
 Name:           lambent
 Version:        0.0.0
@@ -60,7 +60,7 @@ BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  extra-cmake-modules >= 6.26.0
 BuildRequires:  pkgconfig(wayland-scanner)
-BuildRequires:  qt6-qtbase-devel >= 6.10.0
+BuildRequires:  qt6-qtbase-devel >= 6.11.0
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtshadertools-devel

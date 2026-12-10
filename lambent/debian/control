@@ -5,7 +5,7 @@
 # .github/workflows/app-packages.yml of the packaging repository builds it on
 # Debian testing and publishes nothing.
 #
-# Requires Qt 6.10 and KF6 6.26.
+# Requires Qt 6.11 and KF6 6.26.
 Source: lambent
 Section: x11
 Priority: optional
@@ -16,13 +16,13 @@ Build-Depends:
  ninja-build,
  pkgconf,
  extra-cmake-modules (>= 6.26.0),
- qt6-base-dev (>= 6.10.0),
+ qt6-base-dev (>= 6.11.0),
  qt6-base-private-dev,
  qt6-declarative-dev,
  qt6-shadertools-dev,
  qt6-svg-dev,
- qt6-wayland-dev (>= 6.10.0),
- qt6-wayland-private-dev (>= 6.10.0),
+ qt6-wayland-dev (>= 6.11.0),
+ qt6-wayland-private-dev (>= 6.11.0),
  libkirigami-dev (>= 6.26.0),
  libkf6windowsystem-dev,
  libwayland-dev,
@@ -52,7 +52,7 @@ Depends:
  qml6-module-qtquick-layouts,
  qml6-module-qtquick-shapes,
  qml6-module-qtquick-window,
- qt6-wayland (>= 6.10.0),
+ qt6-wayland (>= 6.11.0),
 Description: desktop shell for Wayland, written in QML
  Lambent is a desktop shell for Wayland, written in QML. Its bar shows the
  windows of each screen in their positions. Its popouts open where the window
