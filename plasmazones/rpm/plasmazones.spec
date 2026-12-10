@@ -21,13 +21,13 @@ Version:        0.0.0
 Release:        1%{?dist}
 Summary:        Window snapping, tiling and scrolling for KDE Plasma
 
-# Every licence this package INSTALLS, not only the ones in its binaries.
+# Every license this package INSTALLS, not only the ones in its binaries.
 # GPL-3.0-or-later covers the app and daemon, LGPL-2.1-or-later the Phosphor
 # component libraries. MIT and BSL-1.0 come from the vendored Luau runtime and
 # jsoncons headers, which are compiled into the shipped objects (see the bundled()
 # provides below). jsoncons is BSL-1.0, apart from the grisu3 float printer it
 # carries (MIT, Florian Loitsch), which the MIT above also names. CC0-1.0 covers
-# the two AppStream metainfo files installed under %{_datadir}/metainfo, which carry it in their own SPDX headers: the usual licence
+# the two AppStream metainfo files installed under %{_datadir}/metainfo, which carry it in their own SPDX headers: the usual license
 # for distro metadata, so downstreams can redistribute and translate it freely.
 #
 # BSD-3-Clause covers the Hyprland vibrancy block in the surface packs'
@@ -310,9 +310,9 @@ echo ""
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
 # The notices of the code the Phosphor libraries compile in, which their
-# CMake installs into PlasmaZones' licence directory (PHOSPHOR_EMBED_APP): the
-# MIT licences of the bundled Luau runtime and of Lua, from which it
-# derives, the BSL-1.0 licence of the bundled jsoncons headers, and
+# CMake installs into PlasmaZones' license directory (PHOSPHOR_EMBED_APP): the
+# MIT licenses of the bundled Luau runtime and of Lua, from which it
+# derives, the BSL-1.0 license of the bundled jsoncons headers, and
 # the MIT and HPND-sell-variant notices of the Wayland protocols that
 # phosphor-wayland compiles into its library and QPA plugin.
 %license %{_datadir}/licenses/%{name}/LICENSE.Luau
