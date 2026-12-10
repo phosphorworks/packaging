@@ -78,12 +78,12 @@ source=(
     "jsoncons-1.10.0.tar.gz::https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz"
     "phosphor-branding-0.3.1.tar.gz::https://github.com/phosphorworks/branding/releases/download/v0.3.1/phosphor-branding-0.3.1.tar.gz"
     "phosphor-shader-packs-0a4e28b009f7e6721fcc186b1a1ef2bfd72025c1.tar.gz::https://github.com/phosphorworks/phosphor-shader-packs/archive/0a4e28b009f7e6721fcc186b1a1ef2bfd72025c1.tar.gz"
-    "phosphor-components-08ff5b8b44e584105c23347e1582f09a0b3f00f2.tar.gz::https://github.com/phosphorworks/phosphor-components/archive/08ff5b8b44e584105c23347e1582f09a0b3f00f2.tar.gz"
+    "phosphor-components-83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz::https://github.com/phosphorworks/phosphor-components/archive/83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz"
     "phosphor-engine-libs-5866eacb7feab893492f49d76b00af86fb0767f3.tar.gz::https://github.com/phosphorworks/phosphor-engine-libs/archive/5866eacb7feab893492f49d76b00af86fb0767f3.tar.gz"
     "kbuildsycoca.hook"
     "plasmazones-refresh-sycoca"
 )
-noextract=('phosphor-libs-00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-0a4e28b009f7e6721fcc186b1a1ef2bfd72025c1.tar.gz' 'phosphor-components-08ff5b8b44e584105c23347e1582f09a0b3f00f2.tar.gz' 'phosphor-engine-libs-5866eacb7feab893492f49d76b00af86fb0767f3.tar.gz')
+noextract=('phosphor-libs-00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz' 'luau-0.745.tar.gz' 'jsoncons-1.10.0.tar.gz' 'phosphor-branding-0.3.1.tar.gz' 'phosphor-shader-packs-0a4e28b009f7e6721fcc186b1a1ef2bfd72025c1.tar.gz' 'phosphor-components-83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz' 'phosphor-engine-libs-5866eacb7feab893492f49d76b00af86fb0767f3.tar.gz')
 sha256sums=(
     'SKIP'
     '14ce6b73d00ee7ceb07f402198ecf58cd55d003b1070d664f88e22d650a2bca8' # phosphor-libs-00b17b576eea51b785d35376eae6d8cccca6e852.tar.gz
@@ -91,7 +91,7 @@ sha256sums=(
     'c829350a2eece662beb378143e2ab1c1cbb07d703687bf168626665a8a7d8bc1' # jsoncons-1.10.0.tar.gz
     'd6ec9261d4391148f5c21dfb02be410214d42ea675f1558a826042d63f495094' # phosphor-branding-0.3.1.tar.gz
     '26c8f66c0fd442a9183f32b65360572824e65fbe5746a24431c411efffc09e67' # phosphor-shader-packs-0a4e28b009f7e6721fcc186b1a1ef2bfd72025c1.tar.gz
-    '6db68f79b8dd7504b7406dcb1d7b84060f59ca1468e6ba56a10480c0172a3926' # phosphor-components-08ff5b8b44e584105c23347e1582f09a0b3f00f2.tar.gz
+    '0e95fc03d178e0a11c9df6a174d2408ed0dd4d6a623a4596c3fca126e16035b5' # phosphor-components-83dbc50440f5acef9a0c7d9de904617c7d835bc7.tar.gz
     '2549b3d84010189c9276bdf97310ea13bced0b65877bc512adf62d134863f339' # phosphor-engine-libs-5866eacb7feab893492f49d76b00af86fb0767f3.tar.gz
     'df64d66dffb8a711e4207cf0e297da3b6b586ddde10ab4f33dca00ede13fca0e' # kbuildsycoca.hook
     'd8066b6186c622bfc2e3f0ea59cc01a6c58869eab96219106a1b546b0664530e' # plasmazones-refresh-sycoca
