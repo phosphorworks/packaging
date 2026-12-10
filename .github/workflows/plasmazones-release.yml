@@ -1710,8 +1710,23 @@ jobs:
         # Actually compare. `--version || true` reported success for any output,
         # including none, so a step named Verify verified nothing.
         shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
         run: |
-          VERSION="${{ needs.version.outputs.version }}"
+          set -euo pipefail
+          # A run without a tag names its build after the newest dated entry of
+          # CHANGELOG.md. On main, that entry can be a release of a release
+          # branch (vX.Y), which main records while its project() keeps the
+          # version of main. The binary carries the version of project(), so
+          # compare with that.
+          if [[ -z "$RELEASE_TAG" ]]; then
+              VERSION="$(sed -nE 's/^project\(PlasmaZones VERSION ([0-9][0-9.]*).*/\1/p' CMakeLists.txt)"
+              if [[ -z "$VERSION" ]]; then
+                  echo "::error::no project(PlasmaZones VERSION ...) in CMakeLists.txt"
+                  exit 1
+              fi
+          fi
           echo "Expected version: $VERSION"
           got="$(./result/bin/plasmazonesd --version)"
           echo "Built: $got"
