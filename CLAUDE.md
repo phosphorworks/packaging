@@ -34,12 +34,12 @@ its revisions up to r4 were published by the `release.yml` inside each tag.
 Lambent and Afterglow have no release yet. Their recipes are in `lambent/` and `afterglow/`, and `app-packages.yml`
 builds them and publishes nothing (workspace#64).
 
-The recipes of this repository describe the install layout of PlasmaZones' default branch, the 3.6 line. A 3.5.x tag
-carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses the recipes that a
-tag carries, and the recipes of this repository only for a tag that has none. The recipes of a 3.5.x tag name
-`github.com/fuddlesworth/PlasmaZones`, which no longer redirects, so the release workflow points them at
-`phosphorworks/PlasmaZones` first (`plasmazones/retarget-tree-recipes.sh`). A revision tag at a 3.5.x commit also
-starts the `release.yml` inside that commit. Its gate makes a revision tag push a no-op, so the release workflow of this
+The recipes of this repository describe the install layout of PlasmaZones' default branch and of its release branch
+`v3.6`. A 3.5.x tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses
+the recipes that a tag carries, and the recipes of this repository only for a tag that has none. The recipes of a 3.5.x
+tag name `github.com/fuddlesworth/PlasmaZones`, which no longer redirects, so the release workflow points them at
+`phosphorworks/PlasmaZones` first (`plasmazones/retarget-tree-recipes.sh`). A revision tag at a 3.5.x commit also starts
+the `release.yml` inside that commit. Its gate makes a revision tag push a no-op, so the release workflow of this
 repository is the only one that publishes it.
 
 ### The plan
@@ -198,5 +198,13 @@ PyYAML).
 - A recipe change that needs a change in the app (a new file in `debian/copyright`) is a change set: the
   same branch name here and in the app.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
+- The settings app of PlasmaZones loads two control modules from `<Qt plugin dir>/phosphor-works/control/`, and
+  reads its translations in `share/phosphor-works/plasmazones/translations/` and the host file
+  `share/phosphor-works/placement-hosts/plasmazones.json`. A missing file shows as a missing page, not as an error.
+  Thus each recipe that builds PlasmaZones fails when one of them is missing, or when a module has another run path
+  than `$ORIGIN/../../../../phosphor-works/plasmazones`. The 3.6 line builds no control modules, so a recipe checks
+  them only in a tree that has `settings/modules/plasmazones/CMakeLists.txt`, and says so when it skips them. The RPM
+  spec also lists them only in such a tree. The CI build of Arch and the release tarball run the check of
+  `arch/PKGBUILD`, and `PKGBUILD.bin` copies the checked tarball.
 - The COPR package of PlasmaZones still clones `github.com/fuddlesworth/PlasmaZones`. Fix its clone URL in COPR's
   package settings to `https://github.com/phosphorworks/PlasmaZones`.

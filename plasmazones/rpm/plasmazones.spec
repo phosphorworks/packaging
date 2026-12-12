@@ -27,7 +27,7 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 # jsoncons headers, which are compiled into the shipped objects (see the bundled()
 # provides below). jsoncons is BSL-1.0, apart from the grisu3 float printer it
 # carries (MIT, Florian Loitsch), which the MIT above also names. CC0-1.0 covers
-# the two AppStream metainfo files installed under %{_datadir}/metainfo, which carry it in their own SPDX headers: the usual license
+# the two AppStream metainfo files installed under %%{_datadir}/metainfo, which carry it in their own SPDX headers: the usual license
 # for distro metadata, so downstreams can redistribute and translate it freely.
 #
 # BSD-3-Clause covers the Hyprland vibrancy block in the surface packs'
@@ -281,7 +281,42 @@ Features:
 %cmake_build
 
 %install
+# The source directory, where %%files reads control-modules.files.
+pzsrc=$PWD
 %cmake_install
+# The settings app loads its two control modules through its module catalog,
+# and reads its translations and the placement host file at run time. A missing
+# file shows as a missing page or an untranslated one, not as an error. Thus
+# the build fails here when one of them is missing, and when a module cannot
+# find the private libraries. The run path counts four levels up from the
+# module, from %%{_libdir}/qt6/plugins/phosphor-works/control to %%{_libdir}.
+# A tree of the 3.6 line builds no control modules (its settings app holds its
+# pages). Thus only a tree that builds them checks them and lists them in
+# control-modules.files, which %%files reads.
+: > "$pzsrc/control-modules.files"
+if [ -f "$pzsrc/settings/modules/plasmazones/CMakeLists.txt" ]; then
+    for module in placement plasmazones; do
+        so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/$module.so
+        test -f "$so" || { echo "missing: $so" >&2; exit 1; }
+        dyn=$(readelf -d "$so")
+        printf '%%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null ||
+            { echo "wrong run path: $so" >&2; exit 1; }
+        echo "%{_libdir}/qt6/plugins/phosphor-works/control/$module.so" >> "$pzsrc/control-modules.files"
+    done
+    echo "%%dir %{_libdir}/qt6/plugins/phosphor-works" >> "$pzsrc/control-modules.files"
+    echo "%%dir %{_libdir}/qt6/plugins/phosphor-works/control" >> "$pzsrc/control-modules.files"
+else
+    echo "This tree builds no control modules. Their check is skipped."
+fi
+for file in \
+    %{_libdir}/phosphor-works/%{name}/libPhosphorControl.so.0 \
+    %{_datadir}/phosphor-works/placement-hosts/%{name}.json \
+    %{_datadir}/phosphor-works/%{name}/translations/control-module-placement_de.qm \
+    %{_datadir}/phosphor-works/%{name}/translations/control-module-plasmazones_de.qm \
+    %{_datadir}/phosphor-works/%{name}/translations/facet_de.qm \
+    %{_datadir}/phosphor-works/%{name}/translations/%{name}_de.qm; do
+    test -f "%{buildroot}$file" || { echo "missing: $file" >&2; exit 1; }
+done
 
 %post
 # Refresh KDE service cache
@@ -307,7 +342,7 @@ echo ""
 /usr/bin/update-mime-database %{_datadir}/mime &>/dev/null || :
 %systemd_user_postun_with_restart plasmazones.service
 
-%files
+%files -f control-modules.files
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
 # The notices of the code the Phosphor libraries compile in, which their
@@ -350,6 +385,15 @@ echo ""
 %endif
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kwin_effect_plasmazones.so
 
+# The control modules of the settings app (placement and plasmazones) come from
+# control-modules.files, which %%install writes: the directory
+# %%{_libdir}/qt6/plugins/phosphor-works/control, where the module catalog of
+# the settings app looks for modules, and the suite directory phosphor-works/
+# above it, which every Phosphor app shares. Both modules carry the ABI stamp of
+# the Phosphor libraries in %%{_libdir}/phosphor-works/%%{name}, and the module
+# catalog refuses a module of another build. Thus this one package holds the
+# program and both modules.
+
 # KCM sub-modules (System Settings)
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_plasmazones_*.so
 
@@ -382,7 +426,9 @@ echo ""
 # algorithms, scrolling templates, shader packs, curves and translations, the
 # placement-host descriptors, the surface decoration packs, and plasmazones/
 # for this app's own files, the tiling script type definitions (pluau.d.luau)
-# included.
+# and the translations of the settings app and its control modules
+# (plasmazones/translations/) included. %%install checks the files of the
+# settings app in this tree.
 %{_datadir}/phosphor-works/
 
 # Icons — the standard hicolor theme directories are owned by

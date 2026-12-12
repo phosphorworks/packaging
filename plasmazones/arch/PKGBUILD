@@ -93,7 +93,9 @@ sha256sums=(
 install=plasmazones.install
 
 build() {
-    cmake -B build -S "PlasmaZones-$pkgver" \
+    # Ninja runs a few more jobs than the machine has CPUs. With make, --parallel
+    # with no number starts every job at once, and the build runs out of memory.
+    cmake -B build -S "PlasmaZones-$pkgver" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_INSTALL_LIBDIR=lib \
@@ -124,6 +126,43 @@ package() {
     # `cmake --install` above also installs PlasmaZones' private copy of
     # the Phosphor libraries and their layer-shell plugin in
     # /usr/lib/phosphor-works/plasmazones, and the notices of the code they
-    # compile in, in /usr/share/licenses/plasmazones. It installs no headers,
-    # CMake packages or files in Qt's directories.
+    # compile in, in /usr/share/licenses/plasmazones. It installs no headers or
+    # CMake packages. The two control modules of the settings app go to
+    # /usr/lib/qt6/plugins/phosphor-works/control, and find the private
+    # libraries through their run path.
+
+    _check_settings_modules "PlasmaZones-$pkgver"
+}
+
+# The settings app loads its two control modules through its module catalog,
+# and reads its translations and the placement host file at run time. A missing
+# file shows as a missing page or an untranslated one, not as an error. Thus
+# the package fails here when one of them is missing, and when a module cannot
+# find the private libraries. The run path counts four levels up from the
+# module, from /usr/lib/qt6/plugins/phosphor-works/control to /usr/lib.
+# The argument is the source tree.
+# A tree of the 3.6 line builds no control modules (its settings app holds its
+# pages), so the modules are checked only in a tree that builds them.
+_check_settings_modules() {
+    local tree=$1 module file dyn
+    if [[ -f $tree/settings/modules/plasmazones/CMakeLists.txt ]]; then
+        for module in placement plasmazones; do
+            file="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so"
+            [[ -f $file ]] || { echo "missing: $file" >&2; return 1; }
+            dyn=$(readelf -d "$file")
+            printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null ||
+                { echo "wrong run path: $file" >&2; return 1; }
+        done
+    else
+        echo "This tree builds no control modules. Their check is skipped."
+    fi
+    for file in \
+        usr/lib/phosphor-works/plasmazones/libPhosphorControl.so.0 \
+        usr/share/phosphor-works/placement-hosts/plasmazones.json \
+        usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm \
+        usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
+        usr/share/phosphor-works/plasmazones/translations/facet_de.qm \
+        usr/share/phosphor-works/plasmazones/translations/plasmazones_de.qm; do
+        [[ -f $pkgdir/$file ]] || { echo "missing: /$file" >&2; return 1; }
+    done
 }

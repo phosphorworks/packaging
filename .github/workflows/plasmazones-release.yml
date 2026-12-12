@@ -1334,9 +1334,21 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Install to AppDir
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p AppDir
           DESTDIR="${PWD}/AppDir" cmake --install build
+          # The plasmazones-bin package copies this tarball as it is. Thus
+          # the tarball gets the check of the files of the settings app that
+          # packaging/arch/PKGBUILD runs. The recipes of a tree that carries
+          # its own (3.5.x) have no such check.
+          if [[ "$PLASMAZONES_RECIPES" == "packaging" ]]; then
+              check="$(sed -n '/^_check_settings_modules() {$/,/^}$/p' packaging/arch/PKGBUILD)"
+              [[ -n "$check" ]] || { echo "::error::packaging/arch/PKGBUILD has no _check_settings_modules"; exit 1; }
+              eval "$check"
+              pkgdir="$PWD/AppDir" _check_settings_modules "$PWD"
+          fi
 
       - name: Prepare tarball
         shell: bash
@@ -1515,7 +1527,9 @@ jobs:
           cmake -DPHOSPHOR_DEPS_FETCH="$PWD/packaging/deps" -P "$pins"
 
       - name: Prepare PKGBUILD
+        shell: bash
         run: |
+          set -euo pipefail
           VERSION="${{ needs.version.outputs.version }}"
           cd packaging/arch
 
@@ -1574,8 +1588,22 @@ jobs:
                   "$pkgdir/usr/share/libalpm/hooks/plasmazones-kbuildsycoca.hook"
               install -Dm755 packaging/arch/plasmazones-refresh-sycoca \
                   "$pkgdir/usr/share/libalpm/scripts/plasmazones-refresh-sycoca"
+
+              _check_settings_modules "$PWD"
           }
           PKGBUILD_EOF
+
+          # The check of the files of the settings app, from PKGBUILD, so that
+          # this build fails where the AUR recipe fails. The recipes of a tree
+          # that carries its own (3.5.x) have no such check, and the build of
+          # such a tree checks nothing here.
+          if [[ "$PLASMAZONES_RECIPES" == "packaging" ]]; then
+              check="$(sed -n '/^_check_settings_modules() {$/,/^}$/p' PKGBUILD)"
+              [[ -n "$check" ]] || { echo "::error::PKGBUILD has no _check_settings_modules"; exit 1; }
+              printf '\n%s\n' "$check" >> PKGBUILD.ci
+          else
+              printf '\n_check_settings_modules() { :; }\n' >> PKGBUILD.ci
+          fi
 
       # See build-deb for the compiler cache.
       - name: Restore the compiler cache
