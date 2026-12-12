@@ -28,3 +28,37 @@ override_dh_auto_configure:
 
 override_dh_auto_test:
 	# Skip tests during package build
+
+# The settings app loads its two control modules through its module catalog,
+# and reads its translations and the placement host file at run time. A missing
+# file shows as a missing page or an untranslated one, not as an error. Thus
+# the build fails here when one of them is missing, and when a module cannot
+# find the private libraries. The run path counts four levels up from the
+# module, from lib/$(DEB_HOST_MULTIARCH)/qt6/plugins/phosphor-works/control to
+# lib/$(DEB_HOST_MULTIARCH). A tree of the 3.6 line builds no control modules
+# (its settings app holds its pages), so the modules are checked only in a
+# tree that builds them.
+PZ_ROOT = $(CURDIR)/debian/plasmazones
+PZ_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
+override_dh_auto_install:
+	dh_auto_install
+	set -e; if [ -f settings/modules/plasmazones/CMakeLists.txt ]; then \
+		for module in placement plasmazones; do \
+			so=$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/$$module.so; \
+			test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
+			dyn=$$(readelf -d "$$so"); \
+			printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null || \
+				{ echo "wrong run path: $$so" >&2; exit 1; }; \
+		done; \
+	else \
+		echo "This tree builds no control modules. Their check is skipped."; \
+	fi
+	set -e; for file in \
+		$(PZ_LIBDIR)/phosphor-works/plasmazones/libPhosphorControl.so.0 \
+		/usr/share/phosphor-works/placement-hosts/plasmazones.json \
+		/usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm \
+		/usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
+		/usr/share/phosphor-works/plasmazones/translations/facet_de.qm \
+		/usr/share/phosphor-works/plasmazones/translations/plasmazones_de.qm; do \
+		test -f "$(PZ_ROOT)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
+	done
