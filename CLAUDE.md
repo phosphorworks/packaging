@@ -82,7 +82,8 @@ plasmazones/                          — the recipes of PlasmaZones
 lambent/, afterglow/                  — the build-only recipes of Lambent and Afterglow
   arch/PKGBUILD                       — the Arch recipe
   debian/                             — the Debian recipe
-  rpm/                                — the RPM recipe
+  rpm/                                — the RPM recipe (and rpmlintrc for OBS, where present)
+  obs/                                — the OBS source service and generate-dsc.sh (where present)
   smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
 .github/workflows/
   plasmazones-release.yml             — builds and publishes a PlasmaZones tag
@@ -174,11 +175,12 @@ the recipes. To see a recipe with its pins, write them into a copy:
 cp -a plasmazones /tmp/recipes && python3 tools/recipe-pins.py --source ../PlasmaZones /tmp/recipes
 ```
 
-`app-packages.yml` builds the recipes of Lambent and Afterglow on Debian testing, Fedora 44 and Arch, from the default
-branch of each app, or from the branch of the same name in a change set. It installs each package in a clean
-container and runs `smoke-test.sh` of the app, and it builds the Nix package of each app's flake, which runs the tests
-of the app. It runs on a pull request or a push that changes these recipes or the workflow, and every week, because
-the apps move their pins on their default branch. It publishes nothing: each package is a workflow artifact.
+`app-packages.yml` builds the recipes of Lambent and Afterglow on Debian testing, Fedora 44, openSUSE Tumbleweed
+(Afterglow) and Arch, from the default branch of each app, or from the branch of the same name in a change set. It
+installs each package in a clean container and runs `smoke-test.sh` of the app, and it builds the Nix package of each
+app's flake, which runs the tests of the app. It runs on a pull request or a push that changes these recipes or the
+workflow, and every week, because the apps move their pins on their default branch. It publishes nothing: each package
+is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
 `rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe

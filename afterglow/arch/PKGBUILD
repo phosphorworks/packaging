@@ -36,6 +36,8 @@ depends=(
     # afterglow pkg add, update and sync run git for a Git source.
     'git'
     'hicolor-icon-theme'
+    # afterglow draws through Vulkan only; Qt loads the loader at run time.
+    'vulkan-icd-loader'
 )
 makedepends=(
     'cmake'
@@ -46,8 +48,8 @@ makedepends=(
     'vulkan-headers'
 )
 optdepends=(
+    'vulkan-driver: the Vulkan driver for the GPU, which afterglow needs to draw'
     'bash-completion: completions of afterglow and aglow in Bash'
-    'qqc2-desktop-style: tabs, menus and prompts in the Plasma style'
     'cava: system audio for the audio-reactive shaders'
     'imagemagick: more image formats in aglow icat'
 )
