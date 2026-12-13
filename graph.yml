@@ -99,6 +99,6 @@ packages:
     repo: Afterglow
     pins: cmake/AfterglowDependencies.cmake
     triggers: [qt]
-    libraries: [phosphor-libs, branding]
+    libraries: [phosphor-libs, phosphor-components, branding]
     build:
       workflow: app-packages.yml

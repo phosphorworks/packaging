@@ -46,13 +46,56 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  cmake >= 3.25
+%if 0%{?suse_version}
+BuildRequires:  ninja
+%else
 BuildRequires:  ninja-build
+%endif
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
 BuildRequires:  pkgconf-pkg-config
 # phosphor-libs configures with KDE's CMake modules.
 BuildRequires:  extra-cmake-modules
 BuildRequires:  pkgconfig(wayland-scanner)
+BuildRequires:  pkgconfig(wayland-client)
+BuildRequires:  pkgconfig(xkbcommon)
+BuildRequires:  pkgconfig(freetype2)
+BuildRequires:  pkgconfig(harfbuzz)
+BuildRequires:  pkgconfig(fribidi)
+BuildRequires:  pkgconfig(fontconfig)
+BuildRequires:  pkgconfig(libpcre2-8)
+BuildRequires:  pkgconfig(libsystemd)
+# phosphor-packages unpacks the archives of packages with it.
+BuildRequires:  pkgconfig(libarchive) >= 3.6
+# The SIMD code of libjpeg-turbo.
+%ifarch x86_64
+BuildRequires:  nasm
+%endif
+%if 0%{?suse_version}
+BuildRequires:  cmake(Qt6Core) >= 6.11.0
+BuildRequires:  cmake(Qt6Concurrent)
+BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Gui)
+BuildRequires:  cmake(Qt6Network)
+BuildRequires:  cmake(Qt6Qml)
+BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(Qt6QuickControls2)
+BuildRequires:  cmake(Qt6ShaderTools)
+BuildRequires:  cmake(Qt6ShaderToolsPrivate)
+BuildRequires:  cmake(Qt6WaylandClient)
+BuildRequires:  cmake(Qt6WaylandClientPrivate)
+BuildRequires:  cmake(Qt6Widgets)
+BuildRequires:  qt6-core-private-devel
+BuildRequires:  qt6-gui-private-devel
+BuildRequires:  qt6-quick-private-devel
+BuildRequires:  qt6-svg-devel
+BuildRequires:  cmake(KF6WindowSystem)
+BuildRequires:  vulkan-devel
+# tic compiles the terminfo entry.
+BuildRequires:  ncurses-devel
+# The static C runtime of aglow (gcc-c++ carries libstdc++.a on openSUSE).
+BuildRequires:  glibc-devel-static
+%else
 BuildRequires:  qt6-qtbase-devel >= 6.11.0
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
@@ -60,30 +103,30 @@ BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-kwindowsystem-devel
-BuildRequires:  wayland-devel
-BuildRequires:  libxkbcommon-devel
 BuildRequires:  vulkan-headers
-BuildRequires:  freetype-devel
-BuildRequires:  harfbuzz-devel
-BuildRequires:  fribidi-devel
-BuildRequires:  fontconfig-devel
-BuildRequires:  pcre2-devel
-BuildRequires:  systemd-devel
-# phosphor-packages unpacks the archives of packages with it.
-BuildRequires:  libarchive-devel >= 3.6
-# The SIMD code of libjpeg-turbo.
-BuildRequires:  nasm
 # tic compiles the terminfo entry.
 BuildRequires:  ncurses
 # The static C and C++ runtimes of aglow.
 BuildRequires:  glibc-static
 BuildRequires:  libstdc++-static
+%endif
 
-# rpm finds the shared libraries from the sonames. The QML modules are not
-# libraries that the executables link.
+# rpm finds the shared libraries from the sonames. The QML modules, Qt plugins
+# and the Vulkan loader are loaded at run time, so no soname autoreq names them.
+%if 0%{?suse_version}
+Requires:       qt6-declarative-imports
+Requires:       libQt6Svg6
+Requires:       qt6-wayland
+Requires:       libvulkan1
+Recommends:     libvulkan_radeon
+Recommends:     libvulkan_intel
+%else
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
+Requires:       vulkan-loader
+Recommends:     mesa-vulkan-drivers
+%endif
 Requires:       hicolor-icon-theme
 # afterglow pkg add, update and sync run git for a Git source.
 Requires:       git-core
@@ -105,6 +148,9 @@ clipboard, also on remote hosts.
 # No %%check: the test suite needs a Wayland display and a Vulkan driver for a
 # part of its tests. The CI of Afterglow runs it, and the Nix package runs it
 # in its sandbox.
+%if 0%{?suse_version}
+%define __builder ninja
+%endif
 %cmake \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DBUILD_TESTING=OFF \
@@ -139,6 +185,16 @@ clipboard, also on remote hosts.
 # The icons for light themes. No other package owns this theme directory.
 %{_datadir}/icons/hicolor-light/
 %{_datadir}/terminfo/a/afterglow
+# openSUSE: own the shell completion directories so OBS's unowned-directory
+# check passes when bash-completion, zsh and fish are not hard Requires.
+%if 0%{?suse_version}
+%dir %{_datadir}/bash-completion
+%dir %{_datadir}/bash-completion/completions
+%dir %{_datadir}/zsh
+%dir %{_datadir}/zsh/site-functions
+%dir %{_datadir}/fish
+%dir %{_datadir}/fish/vendor_completions.d
+%endif
 %{_datadir}/bash-completion/completions/afterglow
 %{_datadir}/bash-completion/completions/aglow
 %{_datadir}/zsh/site-functions/_afterglow

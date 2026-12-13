@@ -257,6 +257,128 @@ jobs:
           retention-days: 7
 
   # ═══════════════════════════════════════════════════════════════════════════
+  # openSUSE Tumbleweed
+  # ═══════════════════════════════════════════════════════════════════════════
+  opensuse:
+    name: .rpm (afterglow, openSUSE Tumbleweed)
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: opensuse/tumbleweed:latest
+    env:
+      REF: ${{ needs.source.outputs.afterglow_ref }}
+      VERSION: ${{ needs.source.outputs.afterglow_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          install_with_retry git rpm-build rpmdevtools python3 rpmlint
+
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ env.REF }}
+          path: Afterglow-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Prepare the sources
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          spec="$HOME/rpmbuild/SPECS/afterglow.spec"
+          cp .packaging/afterglow/rpm/afterglow.spec "$spec"
+          python3 .packaging/tools/recipe-pins.py --source "Afterglow-$VERSION" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/afterglow-$VERSION.tar.gz" "Afterglow-$VERSION"
+          # openSUSE's rpmdevtools has no spectool; fetch each pinned SourceN URL directly.
+          python3 - "$spec" "$HOME/rpmbuild/SOURCES" <<'PY'
+          import re, sys, time, urllib.request
+          from pathlib import Path
+
+          spec, dest = Path(sys.argv[1]).read_text(), Path(sys.argv[2])
+          for m in re.finditer(r'^Source(\d+):\s*(\S+)', spec, re.M):
+              if m.group(1) == '0':
+                  continue
+              url, name = m.group(2).split('#/', 1)
+              out = dest / name
+              for attempt in range(3):
+                  try:
+                      urllib.request.urlretrieve(url, out)
+                      break
+                  except OSError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(5 * (attempt + 1))
+          PY
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install the build dependencies from the spec
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          mapfile -t deps < <(rpmspec -q --buildrequires "$HOME/rpmbuild/SPECS/afterglow.spec" | awk '{ gsub(/ /, ""); print }')
+          printf 'BuildRequires (%d):\n' "${#deps[@]}"
+          printf '  %s\n' "${deps[@]}"
+          install_with_retry --capability "${deps[@]}"
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          rpmbuild -ba "$HOME/rpmbuild/SPECS/afterglow.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+
+      - name: Check the package with rpmlint
+        run: |
+          set -euo pipefail
+          rpmlint --rpmlintrc .packaging/afterglow/rpm/afterglow-rpmlintrc \
+            "$HOME"/rpmbuild/SRPMS/*.src.rpm \
+            "./dist/afterglow-$VERSION"-*.x86_64.rpm
+
+      - name: Install the package and start the program
+        run: |
+          set -euo pipefail
+          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/afterglow-$VERSION"-*.x86_64.rpm
+          bash .packaging/afterglow/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: afterglow-rpm-opensuse-tumbleweed
+          path: dist/*.rpm
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
   # Arch
   # ═══════════════════════════════════════════════════════════════════════════
   arch:

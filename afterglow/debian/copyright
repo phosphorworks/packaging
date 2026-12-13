@@ -18,6 +18,13 @@ Comment: The Phosphor libraries, at the commit that
  them. The Wayland protocols that phosphor-wayland compiles in are MIT or
  HPND-sell-variant, as each protocol file says.
 
+Files: packaging/deps/phosphor-components-*
+Copyright: 2026 Phosphor Works Team
+License: LGPL-2.1-or-later
+Comment: Phosphor.Design and Phosphor.Style, at the commit that
+ cmake/AfterglowDependencies.cmake pins. Afterglow links them as static QML
+ modules.
+
 Files: packaging/deps/phosphor-branding-*
 Copyright: 2026 Phosphor Works Team
 License: CC-BY-SA-4.0

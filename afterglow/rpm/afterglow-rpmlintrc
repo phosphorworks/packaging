@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+# rpmlint configuration for the openSUSE OBS build of Afterglow.
+#
+# OBS runs rpmlint as a post-build check and fails the build when the
+# cumulative "badness" exceeds its threshold. Every filter below
+# suppresses a finding that has been reviewed and is correct as the
+# package ships. Each filter is scoped as narrowly as possible so
+# genuine regressions are still reported.
+
+# aglow is a static binary by design: it runs on remote hosts without any
+# shared libraries installed there.
+addFilter("statically-linked-binary.*/usr/bin/aglow")
+
+# Qt loads the Vulkan loader (libvulkan1) and SVG icon/imageformat plugins
+# (libQt6Svg6) at run time, so no ELF DT_NEEDED entry pulls them in.
+addFilter("explicit-lib-dependency libvulkan1")
+addFilter("explicit-lib-dependency libQt6Svg6")
+
+# hicolor-icon-theme is an ordinary runtime dependency; no particular
+# version is required, so the unversioned Requires is intentional.
+addFilter("branding-requires-unversioned.*hicolor-icon-theme")
+
+# The test suite is built and run from the source tree and CI, not
+# during packaging. The spec configures the build with
+# -DBUILD_TESTING=OFF, so the package has no %check section by design.
+addFilter("no-%check-section")

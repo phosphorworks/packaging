@@ -61,8 +61,12 @@ Depends:
  qt6-wayland (>= 6.11.0),
 # afterglow pkg add, update and sync run git for a Git source.
  git,
+# afterglow draws through Vulkan only. Qt loads the Vulkan loader at run time,
+# so ${shlibs:Depends} does not name it.
+ libvulkan1,
 Recommends:
  bash-completion,
+ mesa-vulkan-drivers | vulkan-icd,
 Description: terminal for Wayland with shader effects and Luau scripts
  Afterglow is a terminal for Linux and Wayland. It uses Qt and Vulkan to
  render text and visual effects. It has tabs, split panes, sessions that keep
