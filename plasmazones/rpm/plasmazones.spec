@@ -43,6 +43,12 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND CC0-1.0 AND HPND-sell-variant
 URL:            https://github.com/phosphorworks/PlasmaZones
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+# 1 when the source tree builds the two control modules of the settings app,
+# else 0. A tree of the 3.6 line builds none (its settings app holds its
+# pages). %%files must know this when rpm parses the spec, before %%prep
+# unpacks the source, so the spec reads the list of Source0. %%install stops
+# the build when the unpacked tree does not agree.
+%global control_modules %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/settings/modules/plasmazones/CMakeLists.txt" >/dev/null 2>&1 && echo 1 || echo 0)
 
 # The archives the build compiles in or installs: the phosphor-libs,
 # phosphor-engine-libs and phosphor-components commits, the branding release
@@ -281,7 +287,7 @@ Features:
 %cmake_build
 
 %install
-# The source directory, where %%files reads control-modules.files.
+# The source directory. The checks below read it after %%cmake_install.
 pzsrc=$PWD
 %cmake_install
 # The settings app loads its two control modules through its module catalog,
@@ -290,22 +296,22 @@ pzsrc=$PWD
 # the build fails here when one of them is missing, and when a module cannot
 # find the private libraries. The run path counts four levels up from the
 # module, from %%{_libdir}/qt6/plugins/phosphor-works/control to %%{_libdir}.
-# A tree of the 3.6 line builds no control modules (its settings app holds its
-# pages). Thus only a tree that builds them checks them and lists them in
-# control-modules.files, which %%files reads.
-: > "$pzsrc/control-modules.files"
+# A tree of the 3.6 line builds no control modules. %%files lists them only
+# when control_modules is 1. The two tests of control_modules below stop the
+# build when the unpacked tree and Source0 do not agree.
 if [ -f "$pzsrc/settings/modules/plasmazones/CMakeLists.txt" ]; then
+    test %{control_modules} = 1 ||
+        { echo "The tree builds control modules, but %%files does not list them. rpm did not find PlasmaZones-%{version}/settings/modules/plasmazones/CMakeLists.txt in Source0 when it parsed the spec." >&2; exit 1; }
     for module in placement plasmazones; do
         so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/$module.so
         test -f "$so" || { echo "missing: $so" >&2; exit 1; }
         dyn=$(readelf -d "$so")
         printf '%%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null ||
             { echo "wrong run path: $so" >&2; exit 1; }
-        echo "%{_libdir}/qt6/plugins/phosphor-works/control/$module.so" >> "$pzsrc/control-modules.files"
     done
-    echo "%%dir %{_libdir}/qt6/plugins/phosphor-works" >> "$pzsrc/control-modules.files"
-    echo "%%dir %{_libdir}/qt6/plugins/phosphor-works/control" >> "$pzsrc/control-modules.files"
 else
+    test %{control_modules} = 0 ||
+        { echo "Source0 has control modules, but the unpacked tree has none." >&2; exit 1; }
     echo "This tree builds no control modules. Their check is skipped."
 fi
 for file in \
@@ -342,7 +348,7 @@ echo ""
 /usr/bin/update-mime-database %{_datadir}/mime &>/dev/null || :
 %systemd_user_postun_with_restart plasmazones.service
 
-%files -f control-modules.files
+%files
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
 # The notices of the code the Phosphor libraries compile in, which their
@@ -385,14 +391,20 @@ echo ""
 %endif
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kwin_effect_plasmazones.so
 
-# The control modules of the settings app (placement and plasmazones) come from
-# control-modules.files, which %%install writes: the directory
+# The control modules of the settings app (placement and plasmazones), in a
+# tree that builds them (see control_modules at Source0): the directory
 # %%{_libdir}/qt6/plugins/phosphor-works/control, where the module catalog of
 # the settings app looks for modules, and the suite directory phosphor-works/
 # above it, which every Phosphor app shares. Both modules carry the ABI stamp of
 # the Phosphor libraries in %%{_libdir}/phosphor-works/%%{name}, and the module
 # catalog refuses a module of another build. Thus this one package holds the
-# program and both modules.
+# program and both modules. rpm stops the build when one of them is missing.
+%if %{control_modules}
+%dir %{_libdir}/qt6/plugins/phosphor-works
+%dir %{_libdir}/qt6/plugins/phosphor-works/control
+%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+%{_libdir}/qt6/plugins/phosphor-works/control/plasmazones.so
+%endif
 
 # KCM sub-modules (System Settings)
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_plasmazones_*.so
