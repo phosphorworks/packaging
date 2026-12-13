@@ -101,4 +101,4 @@ packages:
     triggers: [qt]
     libraries: [phosphor-libs, phosphor-components, branding]
     build:
-      workflow: app-packages.yml
+      workflow: afterglow-release.yml

@@ -31,8 +31,9 @@ The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch 
 and its `release-dispatch.yml` sends each `v*` tag here. The first release published from here is v3.5.5-r5. 3.5.5 and
 its revisions up to r4 were published by the `release.yml` inside each tag.
 
-Lambent and Afterglow have no release yet. Their recipes are in `lambent/` and `afterglow/`, and `app-packages.yml`
-builds them and publishes nothing (workspace#64).
+Lambent has no release yet; its recipes are in `lambent/` and `app-packages.yml` builds them and publishes nothing
+(workspace#64). Afterglow's recipes and release pipeline (`afterglow/`, `afterglow-release.yml`) support full dry runs
+(`build_only`, `warm_cache`, and pull requests) before its first tag.
 
 The recipes of this repository describe the install layout of PlasmaZones' default branch and of its release branch
 `v3.6`. A 3.5.x tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses
@@ -79,17 +80,24 @@ plasmazones/                          — the recipes of PlasmaZones
   local-install/                      — install.sh and uninstall.sh of the release tarball, and web-install.sh
   generate-changelog.sh               — the Debian and RPM changelogs and the release notes, from CHANGELOG.md
   retarget-tree-recipes.sh            — points the recipes of a 3.5.x tag at phosphorworks/PlasmaZones
-lambent/, afterglow/                  — the build-only recipes of Lambent and Afterglow
+afterglow/                            — the recipes of Afterglow
+  arch/                               — PKGBUILD (AUR source + OBS Arch_Extra), PKGBUILD.git, update-aur.sh
+  debian/                             — the Debian recipe, built in CI and on OBS
+  rpm/                                — afterglow.spec and afterglow-rpmlintrc
+  obs/                                — the OBS source service and generate-dsc.sh
+  generate-changelog.sh               — the Debian and RPM changelogs and release notes, from CHANGELOG.md
+  smoke-test.sh                       — checks the installed package: libraries, run paths, static aglow, startup
+lambent/                              — the build-only recipes of Lambent
   arch/PKGBUILD                       — the Arch recipe
   debian/                             — the Debian recipe
-  rpm/                                — the RPM recipe (and rpmlintrc for OBS, where present)
-  obs/                                — the OBS source service and generate-dsc.sh (where present)
+  rpm/                                — the RPM recipe
   smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
 .github/workflows/
   plasmazones-release.yml             — builds and publishes a PlasmaZones tag
+  afterglow-release.yml               — builds and publishes an Afterglow tag (and runs dry runs with build_only / PR)
   rebuild-watch.yml                   — finds the packages whose KWin or Qt moved, and rebuilds them
   plasmazones-recipes.yml             — checks the recipes against PlasmaZones
-  app-packages.yml                    — builds the packages of Lambent and Afterglow, and publishes nothing
+  app-packages.yml                    — builds the packages of Lambent, and publishes nothing
   cache-cleanup.yml                   — deletes the compiler caches no release run restores
 graph.yml                             — the packages, the channels, and the KWin and Qt versions they depend on
 tools/rebuild-plan.py                 — the plan of the rebuild watch, from graph.yml, the probes and the baselines
@@ -175,12 +183,14 @@ the recipes. To see a recipe with its pins, write them into a copy:
 cp -a plasmazones /tmp/recipes && python3 tools/recipe-pins.py --source ../PlasmaZones /tmp/recipes
 ```
 
-`app-packages.yml` builds the recipes of Lambent and Afterglow on Debian testing, Fedora 44, openSUSE Tumbleweed
-(Afterglow) and Arch, from the default branch of each app, or from the branch of the same name in a change set. It
-installs each package in a clean container and runs `smoke-test.sh` of the app, and it builds the Nix package of each
-app's flake, which runs the tests of the app. It runs on a pull request or a push that changes these recipes or the
-workflow, and every week, because the apps move their pins on their default branch. It publishes nothing: each package
-is a workflow artifact.
+`afterglow-release.yml` mirrors `plasmazones-release.yml` for Afterglow (Debian testing/unstable, Fedora 44, openSUSE
+Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging checks). A pull request touching it or
+`afterglow/`, or a `workflow_dispatch` with `build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and
+publishes nothing.
+
+`app-packages.yml` builds the recipes of Lambent on Debian testing, Fedora 44 and Arch, from its default branch or from
+the branch of the same name in a change set. It installs each package in a clean container and runs `smoke-test.sh`, and
+it builds the Nix package of the flake, which runs the tests. It publishes nothing: each package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
 `rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe

@@ -1,0 +1,1242 @@
+# Afterglow release pipeline
+# Builds the distribution packages of an Afterglow tag and publishes them
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The source comes from phosphorworks/Afterglow at the tag (or default branch
+# for a dry run or cache warm). The recipes come from afterglow/ of this
+# repository, at the commit this run started from. Each job checks out both and
+# writes the pinned archives of the Afterglow tree into the recipes via
+# tools/recipe-pins.py before building.
+#
+# Dry runs:
+#   - Pull requests touching this workflow, afterglow/**, or tools/recipe-pins.py
+#   - Manual workflow_dispatch with build_only=true (tag optional; defaults to main)
+#   - Manual workflow_dispatch with warm_cache=true (or with no tag)
+#   - Weekly schedule (warms compiler caches)
+# Every dry-run mode sets warm=true and publishes nothing. Pull requests and
+# build_only runs also execute the `release` assembly job (baseline manifest,
+# release notes, changelog/DSC/PKGBUILD staging checks) up to "Show what the
+# release would upload", skipping "Create Release", `publish-aur`, and
+# `publish-obs`.
+#
+# Real releases publish the GitHub release on phosphorworks/Afterglow using
+# RELEASE_TAG_TOKEN, the source package `afterglow` to AUR, and RPM/Debian/Arch
+# binary packages to OBS (home:fuddlesworth/afterglow).
+
+name: Afterglow release
+
+on:
+  repository_dispatch:
+    types: [afterglow-release]
+  schedule:
+    - cron: "0 5 * * 1"
+  pull_request:
+    paths:
+      - .github/workflows/afterglow-release.yml
+      - afterglow/**
+      - tools/recipe-pins.py
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Afterglow tag to release (e.g. v0.1.0). Must already exist. Leave empty for a dry run or cache warm on the default branch.'
+        required: false
+        default: ''
+      pkgrel:
+        description: 'Package revision (Arch pkgrel / RPM Release / deb revision). Leave empty for a normal release.'
+        required: false
+        default: ''
+      warm_cache:
+        description: 'Build every package on the default branch to warm compiler caches, and publish nothing.'
+        type: boolean
+        default: false
+      build_only:
+        description: 'Dry run: build every package and run release assembly without publishing. Uses tag when given, else default branch.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afterglow-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'schedule' || github.event.inputs.warm_cache == 'true') && 'cache-warm' || github.event.inputs.build_only == 'true' && format('build-only-{0}', github.event.inputs.tag || 'main') || github.event.inputs.tag || github.event.client_payload.tag || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Gate: classify dry runs vs releases and skip revision tag-push dispatches
+  # ═══════════════════════════════════════════════════════════════════════════
+  gate:
+    name: Gate
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.gate.outputs.build }}
+      warm: ${{ steps.gate.outputs.warm }}
+      dry_run: ${{ steps.gate.outputs.dry_run }}
+    steps:
+      - name: Classify run
+        id: gate
+        env:
+          WARM_INPUT: ${{ github.event.inputs.warm_cache }}
+          BUILD_ONLY: ${{ github.event.inputs.build_only }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
+        run: |
+          set -euo pipefail
+          # Pull requests, build_only runs, cache-warm runs, schedules, and
+          # bare workflow_dispatch runs (such as rebuild-watch.yml before the
+          # first release) must never publish.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "${BUILD_ONLY:-}" == "true" ]]; then
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "warm=true" >> "$GITHUB_OUTPUT"
+              echo "dry_run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "${WARM_INPUT:-}" == "true" || ( "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -z "${INPUT_TAG:-}" ) ]]; then
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "warm=true" >> "$GITHUB_OUTPUT"
+              echo "dry_run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+          echo "warm=false" >> "$GITHUB_OUTPUT"
+          echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" && "${PAYLOAD_TAG:-}" =~ -r[2-9][0-9]*$ ]]; then
+              echo "::notice::$PAYLOAD_TAG is a package-revision tag; it is released by the workflow_dispatch that cut it, not by its push. Nothing to do."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Resolve commit, version and revision
+  # ═══════════════════════════════════════════════════════════════════════════
+  version:
+    name: Extract Version
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.version.outputs.ref }}
+      version: ${{ steps.version.outputs.version }}
+      is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+      pkgrel: ${{ steps.version.outputs.pkgrel }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      warm: ${{ needs.gate.outputs.warm }}
+      dry_run: ${{ needs.gate.outputs.dry_run }}
+    steps:
+      - name: Pick the Afterglow ref
+        id: ag-ref
+        if: needs.gate.outputs.warm == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BUILD_ONLY: ${{ github.event.inputs.build_only }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          ref=""
+          if [[ "${BUILD_ONLY:-}" == "true" && -n "${INPUT_TAG:-}" ]]; then
+              if [[ ! "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?(-r[2-9][0-9]*)?$ ]]; then
+                  echo "Error: build_only tag must match v<major>.<minor>.<patch>[...], not '$INPUT_TAG'" >&2
+                  exit 1
+              fi
+              ref="refs/tags/$INPUT_TAG"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "${HEAD_REF:-}" ]] &&
+              git ls-remote --exit-code --heads https://github.com/phosphorworks/Afterglow "refs/heads/$HEAD_REF" >/dev/null; then
+              ref="$HEAD_REF"
+          fi
+          echo "Building phosphorworks/Afterglow at ${ref:-its default branch}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out Afterglow metadata
+        if: needs.gate.outputs.warm == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ steps.ag-ref.outputs.ref }}
+          sparse-checkout: |
+            CHANGELOG.md
+            CMakeLists.txt
+          sparse-checkout-cone-mode: false
+
+      - name: Extract version
+        id: version
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag || github.event.client_payload.tag }}
+          INPUT_PKGREL: ${{ github.event.inputs.pkgrel }}
+          WARM: ${{ needs.gate.outputs.warm }}
+        run: |
+          set -euo pipefail
+          if [[ "$WARM" == "true" ]]; then
+              # Prefer the newest dated CHANGELOG.md version; before the first
+              # release (when CHANGELOG.md only has "## Unreleased"), fall back
+              # to project(Afterglow VERSION ...) in CMakeLists.txt.
+              VERSION="$(awk -F'[][]' '/^## \[[0-9]/ && / - / { print $2; exit }' CHANGELOG.md || true)"
+              if [[ -z "$VERSION" ]]; then
+                  VERSION="$(sed -n -E 's/^project\(Afterglow VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
+              fi
+              if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?$ ]]; then
+                  echo "Error: resolved Afterglow version '$VERSION' is not a valid release version" >&2
+                  exit 1
+              fi
+              PKGREL="${INPUT_PKGREL:-1}"
+              if [[ ! "$PKGREL" =~ ^[1-9][0-9]*$ ]]; then
+                  echo "Error: pkgrel must be a positive integer, got '$PKGREL'" >&2
+                  exit 1
+              fi
+              REF="$(git rev-parse HEAD)"
+              {
+                  echo "ref=$REF"
+                  echo "version=$VERSION"
+                  echo "is_prerelease=false"
+                  echo "pkgrel=$PKGREL"
+                  echo "release_tag="
+              } >> "$GITHUB_OUTPUT"
+              echo "Dry-run build of Afterglow $REF as $VERSION-$PKGREL; nothing is published."
+              exit 0
+          fi
+
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+              REF="refs/tags/${INPUT_TAG#refs/tags/}"
+          else
+              REF="$GITHUB_REF"
+          fi
+          if [[ "$REF" != refs/tags/v* ]]; then
+              echo "Error: refusing to release from non-tag ref: $REF" >&2
+              exit 1
+          fi
+          RELEASE_TAG="${REF#refs/tags/}"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.?[0-9]+)?)?(-r[2-9][0-9]*)?$ ]]; then
+              echo "Error: tag '$RELEASE_TAG' is not v<major>.<minor>.<patch>[-alpha|beta|rc[.N|N]][-r<N>]" >&2
+              exit 1
+          fi
+          TAG_PKGREL=""
+          if [[ "$RELEASE_TAG" =~ -r([2-9][0-9]*)$ ]]; then
+              TAG_PKGREL="${BASH_REMATCH[1]}"
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          VERSION="${VERSION%-r"$TAG_PKGREL"}"
+          IS_PRE=false
+          if [[ "$VERSION" =~ -(alpha|beta|rc)(\.?[0-9]+)?$ ]]; then
+              IS_PRE=true
+          fi
+          if [[ -n "$TAG_PKGREL" && -n "${INPUT_PKGREL:-}" && "$INPUT_PKGREL" != "$TAG_PKGREL" ]]; then
+              echo "Error: tag '$RELEASE_TAG' sets pkgrel=$TAG_PKGREL, but input pkgrel='$INPUT_PKGREL'" >&2
+              exit 1
+          fi
+          PKGREL="${TAG_PKGREL:-${INPUT_PKGREL:-1}}"
+          if [[ ! "$PKGREL" =~ ^[1-9][0-9]*$ ]]; then
+              echo "Error: pkgrel must be a positive integer, got '$PKGREL'" >&2
+              exit 1
+          fi
+          {
+              echo "ref=$REF"
+              echo "version=$VERSION"
+              echo "is_prerelease=$IS_PRE"
+              echo "pkgrel=$PKGREL"
+              echo "release_tag=$RELEASE_TAG"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing Afterglow $RELEASE_TAG (version=$VERSION, pkgrel=$PKGREL, prerelease=$IS_PRE)"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Debian (testing and unstable)
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-deb:
+    name: Build .deb (Debian ${{ matrix.suite }})
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [testing, unstable]
+    container:
+      image: debian:${{ matrix.suite }}
+    env:
+      CCACHE_FLAVOR: deb-debian-${{ matrix.suite }}
+      CCACHE_DIR: /var/cache/afterglow-ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install prerequisites
+        run: |
+          set -euo pipefail
+          apt_install_with_retry() {
+              apt-get update
+              if ! apt-get install -y --no-install-recommends "$@"; then
+                  echo "::warning::apt-get install failed; sleeping 60s and retrying after index refresh"
+                  sleep 60
+                  apt-get update
+                  apt-get install -y --no-install-recommends "$@"
+              fi
+          }
+          apt_install_with_retry git ca-certificates dpkg-dev fakeroot ccache python3
+
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging debian
+          cp -a .packaging/afterglow packaging
+          rm -rf .packaging
+          ln -s packaging/debian debian
+
+      - name: Install build dependencies from debian/control
+        run: |
+          set -euo pipefail
+          apt-get update
+          if ! apt-get build-dep -y --no-install-recommends ./; then
+              echo "::warning::apt-get build-dep failed; sleeping 60s and retrying"
+              sleep 60
+              apt-get update
+              apt-get build-dep -y --no-install-recommends ./
+          fi
+
+      - name: Record Qt baseline
+        if: matrix.suite == 'unstable'
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          dpkg-query -W -f='${Version}\n' qt6-base-dev \
+            | sed -E 's/^[0-9]+://; s/[+~-].*$//' > baseline/debian-unstable.qt
+          cat baseline/debian-unstable.qt
+
+      - name: Fetch pinned archives
+        run: cmake -DPHOSPHOR_DEPS_FETCH="$PWD/packaging/deps" -P cmake/AfterglowDependencies.cmake
+
+      - name: Generate Debian changelog
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          bash packaging/generate-changelog.sh debian "$VERSION" "$PKGREL"
+          GOT="$(sed -n '1s/^afterglow (\(.*\)).*/\1/p' debian/changelog)"
+          if [[ "$GOT" != "$VERSION-$PKGREL" ]]; then
+              echo "Error: debian/changelog version is '$GOT', expected '$VERSION-$PKGREL'" >&2
+              exit 1
+          fi
+          head -n 5 debian/changelog
+
+      - name: Restore compiler cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-
+
+      - name: Build .deb
+        run: |
+          set -euo pipefail
+          mkdir -p "$CCACHE_DIR"
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          mv ../*.deb dist/
+          ls -l dist
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Install and smoke-test package
+        run: |
+          set -euo pipefail
+          apt-get install -y --no-install-recommends ./dist/afterglow_*.deb
+          bash packaging/smoke-test.sh
+
+      - name: Upload .deb artifact
+        if: matrix.suite == 'unstable' && (needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: afterglow-deb-debian-unstable
+          path: dist/*.deb
+          retention-days: 7
+
+      - name: Upload Qt baseline
+        if: matrix.suite == 'unstable' && (needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-baseline-debian-unstable
+          path: baseline/debian-unstable.qt
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Fedora RPM
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-rpm:
+    name: Build .rpm (Fedora ${{ matrix.fedora }})
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['44']
+    container:
+      image: fedora:${{ matrix.fedora }}
+    env:
+      CCACHE_FLAVOR: rpm-fedora-${{ matrix.fedora }}
+      CCACHE_DIR: /var/cache/afterglow-ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install prerequisites
+        run: dnf install -y git rpm-build rpmdevtools 'dnf-command(builddep)' python3 ccache
+
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+          path: Afterglow-${{ needs.version.outputs.version }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Prepare spec and sources
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          cp -a .packaging/afterglow "Afterglow-$VERSION/packaging"
+          spec="$HOME/rpmbuild/SPECS/afterglow.spec"
+          cp "Afterglow-$VERSION/packaging/rpm/afterglow.spec" "$spec"
+          python3 .packaging/tools/recipe-pins.py --source "Afterglow-$VERSION" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          sed -i "s/^Release:.*/Release:        $PKGREL%{?dist}/" "$spec"
+          cp "$spec" "Afterglow-$VERSION/packaging/rpm/afterglow.spec"
+          bash "Afterglow-$VERSION/packaging/generate-changelog.sh" rpm "$VERSION" "$PKGREL"
+          cp "Afterglow-$VERSION/packaging/rpm/afterglow.spec" "$spec"
+          rm -rf "Afterglow-$VERSION/packaging"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/afterglow-$VERSION.tar.gz" "Afterglow-$VERSION"
+          spectool -g -R "$spec"
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install build dependencies from spec
+        run: dnf builddep -y "$HOME/rpmbuild/SPECS/afterglow.spec"
+
+      - name: Record Qt baseline
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          rpm -q --qf '%{VERSION}\n' qt6-qtbase > "baseline/fedora-${{ matrix.fedora }}.qt"
+          cat "baseline/fedora-${{ matrix.fedora }}.qt"
+
+      - name: Restore compiler cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-
+
+      - name: Build .rpm
+        run: |
+          set -euo pipefail
+          mkdir -p "$CCACHE_DIR"
+          rpmbuild -bb "$HOME/rpmbuild/SPECS/afterglow.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Install and smoke-test package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          dnf install -y "./dist/afterglow-$VERSION"-*.x86_64.rpm
+          bash .packaging/afterglow/smoke-test.sh
+
+      - name: Upload .rpm artifact
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: afterglow-rpm-fedora-${{ matrix.fedora }}
+          path: dist/*.rpm
+          retention-days: 7
+
+      - name: Upload Qt baseline
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-baseline-fedora-${{ matrix.fedora }}
+          path: baseline/fedora-${{ matrix.fedora }}.qt
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # openSUSE Tumbleweed RPM
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-rpm-opensuse:
+    name: Build .rpm (openSUSE Tumbleweed)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: opensuse/tumbleweed:latest
+    env:
+      CCACHE_FLAVOR: rpm-opensuse-tumbleweed
+      CCACHE_DIR: /var/cache/afterglow-ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install prerequisites
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          install_with_retry git rpm-build rpmdevtools python3 rpmlint ccache
+
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+          path: Afterglow-${{ needs.version.outputs.version }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Prepare spec and sources
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          cp -a .packaging/afterglow "Afterglow-$VERSION/packaging"
+          spec="$HOME/rpmbuild/SPECS/afterglow.spec"
+          cp "Afterglow-$VERSION/packaging/rpm/afterglow.spec" "$spec"
+          python3 .packaging/tools/recipe-pins.py --source "Afterglow-$VERSION" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          sed -i "s/^Release:.*/Release:        $PKGREL%{?dist}/" "$spec"
+          cp "$spec" "Afterglow-$VERSION/packaging/rpm/afterglow.spec"
+          bash "Afterglow-$VERSION/packaging/generate-changelog.sh" rpm "$VERSION" "$PKGREL"
+          cp "Afterglow-$VERSION/packaging/rpm/afterglow.spec" "$spec"
+          rm -rf "Afterglow-$VERSION/packaging"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/afterglow-$VERSION.tar.gz" "Afterglow-$VERSION"
+          # openSUSE's rpmdevtools has no spectool; fetch each pinned SourceN URL directly.
+          python3 - "$spec" "$HOME/rpmbuild/SOURCES" <<'PY'
+          import re, sys, time, urllib.request
+          from pathlib import Path
+
+          spec, dest = Path(sys.argv[1]).read_text(), Path(sys.argv[2])
+          for m in re.finditer(r'^Source(\d+):\s*(\S+)', spec, re.M):
+              if m.group(1) == '0':
+                  continue
+              url, name = m.group(2).split('#/', 1)
+              out = dest / name
+              for attempt in range(3):
+                  try:
+                      urllib.request.urlretrieve(url, out)
+                      break
+                  except OSError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(5 * (attempt + 1))
+          PY
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install build dependencies from spec
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          mapfile -t deps < <(rpmspec -q --buildrequires "$HOME/rpmbuild/SPECS/afterglow.spec" | awk '{ gsub(/ /, ""); print }')
+          printf 'BuildRequires (%d):\n' "${#deps[@]}"
+          printf '  %s\n' "${deps[@]}"
+          install_with_retry --capability "${deps[@]}"
+
+      - name: Record Qt baseline
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          rpm -q --qf '%{VERSION}\n' libQt6Core6 > baseline/opensuse-tumbleweed.qt
+          cat baseline/opensuse-tumbleweed.qt
+
+      - name: Restore compiler cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-
+
+      - name: Build .rpm
+        run: |
+          set -euo pipefail
+          mkdir -p "$CCACHE_DIR"
+          rpmbuild -ba "$HOME/rpmbuild/SPECS/afterglow.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+          ccache --show-stats
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Check package with rpmlint
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          rpmlint --rpmlintrc .packaging/afterglow/rpm/afterglow-rpmlintrc \
+            "$HOME"/rpmbuild/SRPMS/*.src.rpm \
+            "./dist/afterglow-$VERSION"-*.x86_64.rpm
+
+      - name: Install and smoke-test package
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/afterglow-$VERSION"-*.x86_64.rpm
+          bash .packaging/afterglow/smoke-test.sh
+
+      - name: Upload .rpm artifact
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: afterglow-rpm-opensuse-tumbleweed
+          path: dist/*.rpm
+          retention-days: 7
+
+      - name: Upload Qt baseline
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-baseline-opensuse-tumbleweed
+          path: baseline/opensuse-tumbleweed.qt
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Arch Linux
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-arch:
+    name: Build .pkg.tar.zst (Arch)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: archlinux:latest
+    env:
+      CCACHE_FLAVOR: arch
+      CCACHE_DIR: /var/cache/afterglow-ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install prerequisites
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed base-devel git sudo python ccache
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+          path: Afterglow-${{ needs.version.outputs.version }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Prepare PKGBUILD
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cp -a .packaging/afterglow/arch/. build/
+          python3 .packaging/tools/recipe-pins.py --source "Afterglow-$VERSION" build/PKGBUILD
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/" build/PKGBUILD
+          sed -i "s/^pkgrel=.*/pkgrel=$PKGREL/" build/PKGBUILD
+          tar --exclude=.git -czf "build/afterglow-$VERSION.tar.gz" "Afterglow-$VERSION"
+          chown -R builder:builder build
+
+      - name: Restore compiler cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-
+
+      - name: Build Arch package
+        run: |
+          set -euo pipefail
+          mkdir -p "$CCACHE_DIR"
+          chown -R builder:builder "$CCACHE_DIR"
+          cd build
+          su builder -c "CCACHE_DIR=$CCACHE_DIR CCACHE_COMPILERCHECK=content CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache makepkg -s --noconfirm"
+          mkdir -p ../dist
+          mv ./*.pkg.tar.zst ../dist/
+          ls -l ../dist
+          su builder -c "CCACHE_DIR=$CCACHE_DIR ccache --show-stats"
+
+      - name: Record Qt baseline
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          pacman -Q qt6-base | awk '{ print $2 }' | sed 's/-.*$//' > baseline/arch.qt
+          cat baseline/arch.qt
+
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/afterglow-ccache
+          key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Install and smoke-test package
+        run: |
+          set -euo pipefail
+          pacman -U --noconfirm dist/afterglow-[0-9]*.pkg.tar.zst
+          bash .packaging/afterglow/smoke-test.sh
+
+      - name: Upload Arch artifact
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: afterglow-arch
+          path: dist/*.pkg.tar.zst
+          retention-days: 7
+
+      - name: Upload Qt baseline
+        if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: qt-baseline-arch
+          path: baseline/arch.qt
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Nix (runs the full test suite in the sandbox)
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-nix:
+    name: Build Nix package
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build package
+        run: nix build -L --fallback .#default
+
+      - name: Smoke-test binary
+        run: QT_QPA_PLATFORM=offscreen ./result/bin/afterglow --version
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Release assembly (runs in dry-run on PRs and build_only without publishing)
+  # ═══════════════════════════════════════════════════════════════════════════
+  release:
+    name: Assemble release
+    needs: [version, build-deb, build-rpm, build-rpm-opensuse, build-arch, build-nix]
+    runs-on: ubuntu-latest
+    if: needs.version.outputs.warm != 'true' || needs.version.outputs.dry_run == 'true'
+    steps:
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+          fetch-depth: 0
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging
+          cp -a .packaging/afterglow packaging
+          python3 .packaging/tools/recipe-pins.py packaging
+          rm -rf .packaging
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: List artifacts
+        run: find artifacts -type f | sort
+
+      - name: Assemble Qt baseline manifest
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          CHANNELS=(arch debian-unstable fedora-44 opensuse-tumbleweed)
+          for dir in artifacts/qt-baseline-*/; do
+              found="${dir#artifacts/qt-baseline-}"
+              found="${found%/}"
+              known=false
+              for channel in "${CHANNELS[@]}"; do
+                  [[ "$channel" == "$found" ]] && known=true
+              done
+              if [[ "$known" != true ]]; then
+                  echo "Error: build recorded Qt baseline for unknown channel '$found'" >&2
+                  exit 1
+              fi
+          done
+          for channel in "${CHANNELS[@]}"; do
+              f="artifacts/qt-baseline-$channel/$channel.qt"
+              if [[ ! -s "$f" ]]; then
+                  echo "Error: missing Qt baseline for channel '$channel'" >&2
+                  exit 1
+              fi
+              v="$(tr -d '[:space:]' <"$f")"
+              if [[ ! "$v" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+                  echo "Error: Qt baseline for '$channel' is '$v', not a dotted version" >&2
+                  exit 1
+              fi
+              printf '%s\t%s\n' "$channel" "$v"
+          done > baseline.tsv
+          jq -Rn --arg version "$VERSION" --argjson pkgrel "$PKGREL" '
+              [inputs | split("\t")]
+              | {version: $version, pkgrel: $pkgrel,
+                 qt: (map({key: .[0], value: .[1]}) | from_entries)}
+          ' baseline.tsv > artifacts/qt-baseline.json
+          cat artifacts/qt-baseline.json
+
+      - name: Verify OBS and AUR staging recipes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/staging-check"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          cp -a packaging "$stage/packaging"
+          cp CHANGELOG.md "$stage/CHANGELOG.md"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$stage/packaging/rpm/afterglow.spec"
+          sed -i "s/^Release:.*/Release:        $PKGREL%{?dist}/" "$stage/packaging/rpm/afterglow.spec"
+          bash "$stage/packaging/generate-changelog.sh" all "$VERSION" "$PKGREL"
+          bash "$stage/packaging/obs/generate-dsc.sh" "$VERSION" "$PKGREL"
+          grep -q "^Version: $VERSION-$PKGREL$" "$stage/packaging/obs/afterglow.dsc"
+          grep -q "^DEBTRANSFORM-TAR: afterglow_${VERSION}.orig.tar.gz$" "$stage/packaging/obs/afterglow.dsc"
+          grep -q "^afterglow ($VERSION-$PKGREL)" "$stage/packaging/debian/changelog"
+          # Exercise update-aur.sh rewrite on a temporary copy with a dummy SHA-256.
+          bash "$stage/packaging/arch/update-aur.sh" "$VERSION" \
+            "0000000000000000000000000000000000000000000000000000000000000000" \
+            "$stage/packaging/arch/PKGBUILD" "$PKGREL"
+          rm -rf "$stage"
+
+      - name: Generate release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Afterglow v${VERSION}"
+            echo ""
+            if [[ "$PKGREL" != "1" ]]; then
+              echo "This is package revision ${PKGREL} of ${VERSION}. The source is unchanged; the packages were rebuilt for a Qt update. The notes below are those of ${VERSION}."
+              echo ""
+            fi
+            bash packaging/generate-changelog.sh notes "$VERSION"
+            echo ""
+            echo "### Installation"
+            echo ""
+            echo "**Arch Linux (AUR, source):**"
+            echo '```bash'
+            echo "yay -S afterglow"
+            echo '```'
+            echo ""
+            echo "**Arch Linux (OBS binary repository):**"
+            echo '```bash'
+            echo "# Add [home_fuddlesworth_Arch_Extra] from download.opensuse.org/repositories/home:/fuddlesworth/Arch_Extra/x86_64"
+            echo "sudo pacman -S afterglow"
+            echo '```'
+            echo ""
+            echo "**openSUSE Tumbleweed (OBS):**"
+            echo '```bash'
+            echo "sudo zypper addrepo https://download.opensuse.org/repositories/home:fuddlesworth/openSUSE_Tumbleweed/home:fuddlesworth.repo"
+            echo "sudo zypper refresh"
+            echo "sudo zypper install afterglow"
+            echo '```'
+            echo ""
+            echo "**Fedora 44 (OBS):**"
+            echo '```bash'
+            echo "sudo dnf config-manager addrepo --from-repofile=https://download.opensuse.org/repositories/home:fuddlesworth/Fedora_44/home:fuddlesworth.repo"
+            echo "sudo dnf install afterglow"
+            echo '```'
+            echo ""
+            echo "**Debian testing/unstable (OBS apt repository):**"
+            echo '```bash'
+            echo "sudo curl -fsSL https://download.opensuse.org/repositories/home:fuddlesworth/Debian_Unstable/Release.key -o /etc/apt/keyrings/phosphor-works.asc"
+            echo "echo 'deb [signed-by=/etc/apt/keyrings/phosphor-works.asc] https://download.opensuse.org/repositories/home:/fuddlesworth/Debian_Unstable/ /' | sudo tee /etc/apt/sources.list.d/phosphor-works.list"
+            echo "sudo apt update"
+            echo "sudo apt install afterglow"
+            echo '```'
+            echo ""
+            echo "**NixOS (flake):**"
+            echo '```nix'
+            echo "afterglow.url = \"github:phosphorworks/Afterglow\";"
+            echo '```'
+          } > release_notes.md
+
+      - name: Show what the release would upload
+        if: needs.version.outputs.warm == 'true'
+        run: |
+          set -euo pipefail
+          echo "Dry run: publishing nothing. A release would upload these assets:"
+          find artifacts -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \) | sort
+          echo "artifacts/qt-baseline.json"
+          echo ""
+          echo "Release notes preview (first 40 lines):"
+          head -n 40 release_notes.md
+
+      - name: Create Release
+        if: needs.version.outputs.warm != 'true' && github.repository == 'phosphorworks/packaging'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
+          GH_REPO: phosphorworks/Afterglow
+          IS_PRERELEASE: ${{ needs.version.outputs.is_prerelease }}
+          RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+              echo "Error: RELEASE_TAG_TOKEN secret is not set" >&2
+              exit 1
+          fi
+          TITLE="Afterglow v${VERSION}"
+          if [[ "$PKGREL" != "1" ]]; then
+              TITLE="$TITLE (package revision $PKGREL)"
+          fi
+          ASSETS=()
+          while IFS= read -r f; do
+              ASSETS+=("$f")
+          done < <(find artifacts -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' \) | sort)
+          ASSETS+=("artifacts/qt-baseline.json")
+
+          RELEASE_FLAGS=()
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+              RELEASE_FLAGS+=(--prerelease)
+          else
+              RELEASE_FLAGS+=(--latest)
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release edit "$RELEASE_TAG" --title "$TITLE" --notes-file release_notes.md "${RELEASE_FLAGS[@]}"
+              gh release upload "$RELEASE_TAG" --clobber "${ASSETS[@]}"
+          else
+              gh release create "$RELEASE_TAG" --title "$TITLE" --notes-file release_notes.md "${RELEASE_FLAGS[@]}" "${ASSETS[@]}"
+          fi
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Publish source package to AUR (binary Arch packages live on OBS Arch_Extra)
+  # ═══════════════════════════════════════════════════════════════════════════
+  publish-aur:
+    name: Publish to AUR
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    steps:
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging
+          cp -a .packaging/afterglow packaging
+          python3 .packaging/tools/recipe-pins.py packaging
+          rm -rf .packaging
+
+      - name: Setup SSH for AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AUR_SSH_PRIVATE_KEY:-}" ]]; then
+              echo "Error: AUR_SSH_PRIVATE_KEY secret is not set" >&2
+              exit 1
+          fi
+          mkdir -p ~/.ssh
+          echo "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          cat >> ~/.ssh/config << 'EOF'
+          Host aur.archlinux.org
+            IdentityFile ~/.ssh/aur
+            User aur
+            StrictHostKeyChecking accept-new
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Clone and update AUR repository (afterglow)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          TAR_URL="https://github.com/phosphorworks/Afterglow/archive/refs/tags/v${VERSION}.tar.gz"
+          curl -fsSL -o "/tmp/afterglow-${VERSION}.tar.gz" "$TAR_URL"
+          SRC_SHA256="$(sha256sum "/tmp/afterglow-${VERSION}.tar.gz" | cut -d' ' -f1)"
+
+          git clone ssh://aur@aur.archlinux.org/afterglow.git /tmp/aur-src
+          cd /tmp/aur-src
+          cp "$GITHUB_WORKSPACE/packaging/arch/PKGBUILD" ./PKGBUILD
+          bash "$GITHUB_WORKSPACE/packaging/arch/update-aur.sh" "$VERSION" "$SRC_SHA256" ./PKGBUILD "$PKGREL"
+
+          docker run --rm \
+            -v "$(pwd)/PKGBUILD:/build/PKGBUILD:ro" \
+            archlinux:latest bash -c "
+            set -euo pipefail
+            pacman -Syu --noconfirm >&2
+            useradd -m builder
+            cp /build/PKGBUILD /home/builder/
+            chown builder:builder /home/builder/PKGBUILD
+            su builder -c 'cd /home/builder && makepkg --printsrcinfo'
+          " > .SRCINFO
+
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+              echo "No changes to commit"
+          else
+              if [[ "$PKGREL" == "1" ]]; then
+                  git commit -m "Update to $VERSION"
+              else
+                  git commit -m "Rebuild $VERSION (pkgrel $PKGREL)"
+              fi
+              git push
+          fi
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Publish to openSUSE OBS (openSUSE, Fedora, Debian, Arch_Extra)
+  # ═══════════════════════════════════════════════════════════════════════════
+  publish-obs:
+    name: Publish to openSUSE OBS
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    steps:
+      - name: Check out Afterglow
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/Afterglow
+          ref: ${{ needs.version.outputs.ref }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            afterglow
+            tools
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging
+          cp -a .packaging/afterglow packaging
+          python3 .packaging/tools/recipe-pins.py packaging
+          rm -rf .packaging
+
+      - name: Install osc and cmake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osc cmake
+
+      - name: Configure osc credentials
+        env:
+          OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OBS_USERNAME:-}" || -z "${OBS_PASSWORD:-}" ]]; then
+              echo "Error: OBS_USERNAME / OBS_PASSWORD secrets are not set" >&2
+              exit 1
+          fi
+          mkdir -p ~/.config/osc
+          {
+            printf '[general]\napiurl = https://api.opensuse.org\n\n'
+            printf '[https://api.opensuse.org]\n'
+            printf 'credentials_mgr_class = osc.credentials.PlaintextConfigFileCredentialsManager\n'
+            printf 'user = %s\n' "$OBS_USERNAME"
+            printf 'pass = %s\n' "$OBS_PASSWORD"
+          } > ~/.config/osc/oscrc
+          chmod 600 ~/.config/osc/oscrc
+
+      - name: Stamp RPM, Debian and Arch recipes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+        run: |
+          set -euo pipefail
+          sed -i "s/^Version:.*/Version:        $VERSION/" packaging/rpm/afterglow.spec
+          sed -i "s/^Release:.*/Release:        $PKGREL%{?dist}/" packaging/rpm/afterglow.spec
+          bash packaging/generate-changelog.sh all "$VERSION" "$PKGREL"
+          bash packaging/obs/generate-dsc.sh "$VERSION" "$PKGREL"
+          TAR_URL="https://github.com/phosphorworks/Afterglow/archive/refs/tags/v${VERSION}.tar.gz"
+          curl -fsSL -o "/tmp/afterglow-${VERSION}.tar.gz" "$TAR_URL"
+          SRC_SHA256="$(sha256sum "/tmp/afterglow-${VERSION}.tar.gz" | cut -d' ' -f1)"
+          bash packaging/arch/update-aur.sh "$VERSION" "$SRC_SHA256" packaging/arch/PKGBUILD "$PKGREL"
+
+      - name: Build Debian orig tarball
+        id: orig
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ORIG="afterglow_${VERSION}.orig.tar.gz"
+          TOP="Afterglow-${VERSION}"
+          STAGE="$RUNNER_TEMP/obs-orig"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          git archive --format=tar --prefix="$TOP/" -o "$STAGE/orig.tar" HEAD
+          cmake -DPHOSPHOR_DEPS_FETCH="$STAGE/$TOP/packaging/deps" -P cmake/AfterglowDependencies.cmake
+          MTIME="$(git log -1 --format=%ct HEAD)"
+          tar -C "$STAGE" -rf "$STAGE/orig.tar" \
+              --sort=name --owner=0 --group=0 --numeric-owner \
+              --mode='u+rwX,go+rX,go-w' --mtime="@$MTIME" \
+              "$TOP/packaging/deps"
+          gzip -n -9 -c "$STAGE/orig.tar" > "$STAGE/$ORIG"
+          echo "path=$STAGE/$ORIG" >> "$GITHUB_OUTPUT"
+
+      - name: Commit package to OBS
+        env:
+          OBS_PROJECT: home:fuddlesworth
+          VERSION: ${{ needs.version.outputs.version }}
+          PKGREL: ${{ needs.version.outputs.pkgrel }}
+          ORIG_TARBALL: ${{ steps.orig.outputs.path }}
+        run: |
+          set -euo pipefail
+          osc checkout "$OBS_PROJECT" afterglow
+          PKGDIR="$OBS_PROJECT/afterglow"
+          cp packaging/rpm/afterglow.spec "$PKGDIR/afterglow.spec"
+          cp packaging/rpm/afterglow-rpmlintrc "$PKGDIR/afterglow-rpmlintrc"
+          cp packaging/obs/_service "$PKGDIR/_service"
+          cp packaging/obs/afterglow.dsc "$PKGDIR/afterglow.dsc"
+          cp packaging/debian/control "$PKGDIR/debian.control"
+          cp packaging/debian/rules "$PKGDIR/debian.rules"
+          cp packaging/debian/changelog "$PKGDIR/debian.changelog"
+          cp packaging/debian/copyright "$PKGDIR/debian.copyright"
+          cp packaging/arch/PKGBUILD "$PKGDIR/PKGBUILD"
+          rm -f "$PKGDIR"/afterglow_*.orig.tar.*
+          cp "$ORIG_TARBALL" "$PKGDIR/"
+          cd "$PKGDIR"
+          osc addremove
+          STATUS="$(osc status)"
+          if [[ -n "$STATUS" ]]; then
+              if [[ "$PKGREL" == "1" ]]; then
+                  osc commit -m "Update to $VERSION"
+              else
+                  osc commit -m "Rebuild $VERSION (release $PKGREL)"
+              fi
+          else
+              echo "No changes to commit"
+          fi
