@@ -82,9 +82,9 @@ build() {
 
 package() {
     # Also installs the private copy of the Phosphor libraries in
-    # /usr/lib/phosphor-works/phosphor, the placement control module, session
-    # files, shader packs, and the notices of compiled-in third-party code in
-    # /usr/share/licenses/phosphor.
+    # /usr/lib/phosphor-works/phosphor, the placement and phosphor control
+    # modules, session files, shader packs, and the notices of compiled-in
+    # third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
     install -Dm644 "Phosphor-$pkgver/LICENSES/GPL-3.0-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 build/_phosphor_deps/phosphor-libs-*/COPYING.LESSER "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"
