@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Lambent and Afterglow have no release yet (workspace#64). Their recipes are in
-# lambent/ and afterglow/ of this repository. This workflow builds each recipe
+# Lambent and Phosphor have no release yet (workspace#64, workspace#112). Their
+# recipes are in lambent/ and phosphor/ of this repository. This workflow builds
+# each recipe
 # from the default branch of its app, installs the package in a clean container
 # of its distribution and starts the program once. It also builds the Nix
 # package of each app's flake, which runs the test suite of the app in the
@@ -25,12 +26,14 @@ on:
     paths:
       - .github/workflows/app-packages.yml
       - lambent/**
+      - phosphor/**
       - tools/recipe-pins.py
   push:
     branches: [main]
     paths:
       - .github/workflows/app-packages.yml
       - lambent/**
+      - phosphor/**
       - tools/recipe-pins.py
   # The apps move their pins on their default branch. A weekly build shows a
   # recipe that no longer matches the app.
@@ -55,6 +58,8 @@ jobs:
     outputs:
       lambent_ref: ${{ steps.pick.outputs.lambent_ref }}
       lambent_version: ${{ steps.pick.outputs.lambent_version }}
+      phosphor_ref: ${{ steps.pick.outputs.phosphor_ref }}
+      phosphor_version: ${{ steps.pick.outputs.phosphor_version }}
     steps:
       - name: Pick the commit and the version of each app
         id: pick
@@ -62,7 +67,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          for app in Lambent; do
+          for app in Lambent Phosphor; do
               url="https://github.com/phosphorworks/$app"
               ref=HEAD
               if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
@@ -94,6 +99,9 @@ jobs:
           - app: lambent
             repo: Lambent
             pins: cmake/LambentDependencies.cmake
+          - app: phosphor
+            repo: Phosphor
+            pins: cmake/PhosphorCompositorDependencies.cmake
     container:
       image: debian:testing
     env:
@@ -179,6 +187,8 @@ jobs:
         include:
           - app: lambent
             repo: Lambent
+          - app: phosphor
+            repo: Phosphor
     container:
       image: fedora:44
     env:
@@ -261,6 +271,8 @@ jobs:
         include:
           - app: lambent
             repo: Lambent
+          - app: phosphor
+            repo: Phosphor
     container:
       image: archlinux:latest
     env:
@@ -345,6 +357,8 @@ jobs:
         include:
           - app: lambent
             repo: Lambent
+          - app: phosphor
+            repo: Phosphor
     env:
       REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
     steps:

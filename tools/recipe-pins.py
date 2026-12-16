@@ -81,7 +81,8 @@ class Archive:
 def _deps_list(text: str, where: str) -> tuple[str, list[str]]:
     """The prefix and the names of `set(<PREFIX>_DEPS ...)`. A *_TEST_DEPS set is not it: those pins never reach
     the build of a consumer."""
-    found = re.findall(r'^set\(([A-Z][A-Z0-9]*)_DEPS\b([^)]*)\)', text, re.M)
+    found = [(prefix, names) for prefix, names in re.findall(r'^set\(([A-Z][A-Z0-9_]*)_DEPS\b([^)]*)\)', text, re.M)
+             if not prefix.endswith('_TEST')]
     if len(found) != 1:
         raise PinError(f'{where}: has {len(found)} `set(<PREFIX>_DEPS ...)` lines, not one, '
                        f'so the pinned archives are not known')

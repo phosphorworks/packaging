@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian recipe of Phosphor. Phosphor has no release yet:
+# .github/workflows/app-packages.yml of the packaging repository builds it on
+# Debian testing and publishes nothing.
+#
+# Requires Qt 6.11 and KF6 6.26.
+Source: phosphor
+Section: x11
+Priority: optional
+Maintainer: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.25),
+ ninja-build,
+ pkgconf,
+ extra-cmake-modules (>= 6.26.0),
+ qt6-base-dev (>= 6.11.0),
+ qt6-base-private-dev,
+ qt6-declarative-dev,
+ qt6-shadertools-dev,
+ qt6-svg-dev,
+ qt6-wayland-dev (>= 6.11.0),
+ qt6-wayland-private-dev (>= 6.11.0),
+ libkirigami-dev (>= 6.26.0),
+ libwayland-dev (>= 1.22),
+ wayland-protocols (>= 1.37),
+ libdrm-dev (>= 2.4.100),
+ libudev-dev,
+ libinput-dev,
+ libseat-dev,
+ libxkbcommon-dev (>= 1.5.0),
+ libxcb1-dev,
+ libxcb-composite0-dev,
+ libxcb-icccm4-dev,
+ libxcb-sync-dev,
+ libxcb-xfixes0-dev,
+ libvulkan-dev,
+Standards-Version: 4.7.0
+Homepage: https://github.com/phosphorworks/Phosphor
+Vcs-Git: https://github.com/phosphorworks/Phosphor.git
+Vcs-Browser: https://github.com/phosphorworks/Phosphor
+Rules-Requires-Root: no
+
+Package: phosphor
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ libvulkan1,
+ qml6-module-org-kde-kirigami (>= 6.26.0),
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-window,
+ qt6-wayland (>= 6.11.0),
+Recommends:
+ mesa-vulkan-drivers | vulkan-icd,
+ xwayland,
+Description: Wayland compositor with a Vulkan QRhi renderer
+ Phosphor is the Wayland compositor of the phosphor-works suite. It pairs a
+ Qt-free data-oriented core with a Vulkan QRhi renderer and native DRM/KMS and
+ nested Wayland backends. It also includes rootless XWayland, in-process window
+ placement, and shader effects.

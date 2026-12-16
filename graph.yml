@@ -102,3 +102,10 @@ packages:
     libraries: [phosphor-libs, phosphor-components, branding]
     build:
       workflow: afterglow-release.yml
+  phosphor:
+    repo: Phosphor
+    pins: cmake/PhosphorCompositorDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs]
+    build:
+      workflow: app-packages.yml
