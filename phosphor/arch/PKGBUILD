@@ -1,0 +1,91 @@
+# Maintainer: Phosphor Works Team <fuddlesworth at users dot noreply dot github dot com>
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Arch recipe of Phosphor. Phosphor has no release yet:
+# .github/workflows/app-packages.yml of the packaging repository builds this
+# recipe from Phosphor's default branch and publishes nothing. It sets pkgver
+# to the version in Phosphor's project() call and puts the source tarball next
+# to this file, so makepkg does not download the tag.
+#
+# Requires Qt 6.11 and KF6 6.26.
+
+pkgname=phosphor
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Wayland compositor with a Qt-free core, Vulkan QRhi renderer, and in-process placement engines'
+arch=('x86_64')
+url='https://github.com/phosphorworks/Phosphor'
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant')
+depends=(
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-shadertools'
+    'qt6-svg'
+    'qt6-wayland'
+    'kirigami'
+    'wayland'
+    'libdrm'
+    'systemd-libs'
+    'libinput'
+    'seatd'
+    'libxkbcommon'
+    'libxcb'
+    'xcb-util-wm'
+    'vulkan-icd-loader'
+)
+optdepends=(
+    'vulkan-driver: the Vulkan driver for the GPU, which phosphor needs to draw'
+    'xorg-xwayland: rootless X11 client support'
+)
+makedepends=(
+    'cmake'
+    'extra-cmake-modules'
+    'ninja'
+    'pkgconf'
+    'wayland-protocols'
+    'vulkan-headers'
+)
+# The release tarball, then the archives that the build compiles or installs:
+# the commits that cmake/PhosphorCompositorDependencies.cmake pins (version,
+# URL and SHA-256), and Luau and jsoncons, which the pinned phosphor-libs
+# commit pins in its cmake/PhosphorDependencies.cmake. They stay archives
+# (noextract): build() gives $srcdir to CMake as PHOSPHOR_DEPS_ARCHIVES, which
+# checks each hash and unpacks it, so the build never reaches the network. This
+# file names none of them: before a build, tools/recipe-pins.py of this
+# repository replaces each "pinned-archives" marker line with one entry for
+# each archive, from the pin files of the source tree that is built.
+source=(
+    "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+    # pinned-archives: pkgbuild-source
+)
+noextract=(
+    # pinned-archives: pkgbuild-noextract
+)
+# The first entry is 'SKIP': the release tarball has no hash before the first
+# release.
+sha256sums=(
+    'SKIP'
+    # pinned-archives: pkgbuild-sha256sums
+)
+
+build() {
+    cmake -B build -S "Phosphor-$pkgver" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DPHOSPHOR_DEPS_ARCHIVES="$srcdir" \
+        -Wno-dev
+    cmake --build build
+}
+
+package() {
+    # Also installs the private copy of the Phosphor libraries in
+    # /usr/lib/phosphor-works/phosphor, the placement control module, session
+    # files, shader packs, and the notices of compiled-in third-party code in
+    # /usr/share/licenses/phosphor.
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "Phosphor-$pkgver/LICENSES/GPL-3.0-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 build/_phosphor_deps/phosphor-libs-*/COPYING.LESSER "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"
+}

@@ -131,6 +131,14 @@ class ReadPinsTest(unittest.TestCase):
         text = APP_TEXT + 'set(APP_TEST_DEPS extra)\n'
         self.assertEqual([a.name for a in rp.read_pins(text, 'app')], ['lib-a', 'third'])
 
+    def test_underscore_prefix_deps(self):
+        text = (FORGE_BLOCK + 'set(PHOSPHOR_COMPOSITOR_DEPS lib-a)\n'
+                + 'set(PHOSPHOR_COMPOSITOR_TEST_DEPS extra)\n'
+                + pin('PHOSPHOR_COMPOSITOR', 'lib-a', '1' * 40,
+                      '${PHOSPHOR_FORGE}/lib-a/archive/' + '1' * 40 + '.tar.gz',
+                      'lib-a-' + '1' * 40 + '.tar.gz', SHA_A))
+        self.assertEqual([a.name for a in rp.read_pins(text, 'phosphor')], ['lib-a'])
+
     def test_forge_default_of_the_file(self):
         lib = rp.read_pins(APP_TEXT, 'app')[0]
         self.assertEqual(lib.url, f'{FORGE}/lib-a/archive/' + '1' * 40 + '.tar.gz')
@@ -245,11 +253,12 @@ class RecipesTest(unittest.TestCase):
                 archive('libjpeg-turbo'), archive('libwebp'), archive('lcms2')]
 
     def test_every_recipe(self):
-        recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow')])
+        recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow', 'phosphor')])
         names = {str(p.relative_to(REPO)) for p in recipes}
         self.assertEqual(names, {'plasmazones/arch/PKGBUILD', 'plasmazones/rpm/plasmazones.spec',
                                  'lambent/arch/PKGBUILD', 'lambent/rpm/lambent.spec',
-                                 'afterglow/arch/PKGBUILD', 'afterglow/rpm/afterglow.spec'})
+                                 'afterglow/arch/PKGBUILD', 'afterglow/rpm/afterglow.spec',
+                                 'phosphor/arch/PKGBUILD', 'phosphor/rpm/phosphor.spec'})
         for path in recipes:
             text = rp.render(path.read_text(), self.ARCHIVES, str(path))
             self.assertFalse([line for line in text.splitlines() if rp.MARKER.match(line)], path)

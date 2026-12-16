@@ -31,9 +31,9 @@ The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch 
 and its `release-dispatch.yml` sends each `v*` tag here. The first release published from here is v3.5.5-r5. 3.5.5 and
 its revisions up to r4 were published by the `release.yml` inside each tag.
 
-Lambent has no release yet; its recipes are in `lambent/` and `app-packages.yml` builds them and publishes nothing
-(workspace#64). Afterglow's recipes and release pipeline (`afterglow/`, `afterglow-release.yml`) support full dry runs
-(`build_only`, `warm_cache`, and pull requests) before its first tag.
+Lambent and Phosphor have no release yet. Their recipes are in `lambent/` and `phosphor/`, and `app-packages.yml` builds
+them and publishes nothing (workspace#64, workspace#112). Afterglow's recipes and release pipeline (`afterglow/`,
+`afterglow-release.yml`) support full dry runs (`build_only`, `warm_cache`, and pull requests) before its first tag.
 
 The recipes of this repository describe the install layout of PlasmaZones' default branch and of its release branch
 `v3.6`. A 3.5.x tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses
@@ -92,12 +92,17 @@ lambent/                              — the build-only recipes of Lambent
   debian/                             — the Debian recipe
   rpm/                                — the RPM recipe
   smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
+phosphor/                             — the build-only recipes of Phosphor
+  arch/PKGBUILD                       — the Arch recipe
+  debian/                             — the Debian recipe
+  rpm/                                — the RPM recipe
+  smoke-test.sh                       — checks the installed package: libraries, run paths, session files, --version
 .github/workflows/
   plasmazones-release.yml             — builds and publishes a PlasmaZones tag
   afterglow-release.yml               — builds and publishes an Afterglow tag (and runs dry runs with build_only / PR)
   rebuild-watch.yml                   — finds the packages whose KWin or Qt moved, and rebuilds them
   plasmazones-recipes.yml             — checks the recipes against PlasmaZones
-  app-packages.yml                    — builds the packages of Lambent, and publishes nothing
+  app-packages.yml                    — builds the packages of Lambent and Phosphor, and publishes nothing
   cache-cleanup.yml                   — deletes the compiler caches no release run restores
 graph.yml                             — the packages, the channels, and the KWin and Qt versions they depend on
 tools/rebuild-plan.py                 — the plan of the rebuild watch, from graph.yml, the probes and the baselines
@@ -142,7 +147,7 @@ pins, which the watch checks.
 
 | Run of `rebuild-watch.yml` | What it does |
 | --- | --- |
-| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it, which publishes the rebuild. For a package with no release (Lambent, Afterglow) whose trigger moved since the previous run: starts `app-packages.yml`, which publishes nothing. |
+| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it, which publishes the rebuild. For a package with no release (Lambent, Afterglow, Phosphor) whose trigger moved since the previous run: starts `app-packages.yml`, which publishes nothing. |
 | `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the tests of the plan, probes, compares and prints the plan. Starts nothing. |
 | `workflow_dispatch` with `publish` set to a package | The same rebuild for that one package, by hand, when a trigger of it moved. |
 
@@ -188,9 +193,10 @@ Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging 
 `afterglow/`, or a `workflow_dispatch` with `build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and
 publishes nothing.
 
-`app-packages.yml` builds the recipes of Lambent on Debian testing, Fedora 44 and Arch, from its default branch or from
-the branch of the same name in a change set. It installs each package in a clean container and runs `smoke-test.sh`, and
-it builds the Nix package of the flake, which runs the tests. It publishes nothing: each package is a workflow artifact.
+`app-packages.yml` builds the recipes of Lambent and Phosphor on Debian testing, Fedora 44 and Arch, from each app's
+default branch or from the branch of the same name in a change set. It installs each package in a clean container and
+runs `smoke-test.sh`, and it builds the Nix package of each flake, which runs the tests. It publishes nothing: each
+package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
 `rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe

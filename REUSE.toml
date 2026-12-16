@@ -18,6 +18,7 @@ path = [
     "plasmazones/debian/changelog", "plasmazones/debian/copyright", "plasmazones/debian/source/format",
     "lambent/debian/changelog", "lambent/debian/copyright", "lambent/debian/source/format",
     "afterglow/debian/changelog", "afterglow/debian/copyright", "afterglow/debian/source/format",
+    "phosphor/debian/changelog", "phosphor/debian/copyright", "phosphor/debian/source/format",
 ]
 SPDX-FileCopyrightText = "2026 Phosphor Works Team"
 SPDX-License-Identifier = "GPL-3.0-or-later"

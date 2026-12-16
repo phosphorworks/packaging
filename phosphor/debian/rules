@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian build rules of Phosphor.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# PHOSPHOR_DEPS_ARCHIVES: the archives that cmake/PhosphorCompositorDependencies.cmake
+# and the pinned phosphor-libs tree pin. CMake checks each against its hash and
+# unpacks it, so the build never reaches the network. Fill packaging/deps
+# first:
+#   cmake -DPHOSPHOR_DEPS_FETCH=packaging/deps -P cmake/PhosphorCompositorDependencies.cmake
+# .github/workflows/app-packages.yml of the packaging repository does this.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
+		-DBUILD_TESTING=OFF \
+		-DPHOSPHOR_DEPS_ARCHIVES=$(CURDIR)/packaging/deps
+
+# The test suite needs a Vulkan driver and a Wayland runtime. The CI of
+# Phosphor runs it.
+override_dh_auto_test:
