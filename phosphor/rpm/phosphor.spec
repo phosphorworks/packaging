@@ -121,6 +121,7 @@ install -Dm644 %{_vpath_builddir}/_phosphor_deps/phosphor-libs-*/COPYING.LESSER 
 %dir %{_libdir}/qt6/plugins/phosphor-works
 %dir %{_libdir}/qt6/plugins/phosphor-works/control
 %{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+%{_libdir}/qt6/plugins/phosphor-works/control/phosphor.so
 %{_datadir}/phosphor-works/
 %{_datadir}/wayland-sessions/phosphor.desktop
 %{_datadir}/xdg-desktop-portal/phosphor-portals.conf
