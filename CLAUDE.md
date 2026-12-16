@@ -43,128 +43,24 @@ tag name `github.com/fuddlesworth/PlasmaZones`, which no longer redirects, so th
 the `release.yml` inside that commit. Its gate makes a revision tag push a no-op, so the release workflow of this
 repository is the only one that publishes it.
 
-### The plan
-
-Each app ships private shared copies of the phosphor libraries that it uses, built from the commits that it pins, in
-`<libdir>/phosphor-works/<app>`, with the layer-shell plugin below them and no headers or CMake files. The programs and
-plugins of the app find them through `$ORIGIN` run paths, so nothing goes into the linker cache. The library
-repositories give this install mode: the app sets `PHOSPHOR_EMBED_APP` to its name before it adds a library tree. The
-libraries do not link statically, because a QML module, a Qt plugin or a module that the app loads would then hold a
-second copy of a library. The Nix package of each app is the exception: it builds the pinned phosphor-libs as a
-derivation of its own and links it with `PHOSPHOR_LIBS_INSTALLED`. The libraries are 0.x with an unstable ABI and use Qt
-private APIs, so a separate library package would only add a rebuild of every app on most library releases. Each library
-repo still has its own semver tags (workspace#40). Library packages come when a library reaches 1.0 or an outside
-consumer needs one.
-
-1. Move PlasmaZones' release and rebuild-watch workflows and its release recipes here, and delete them from
-   PlasmaZones in the same change (workspace#43). The recipes keep bundling the pinned library archives. The
-   test: PlasmaZones 3.6.0 published entirely from this repository. The next PlasmaZones releases are 3.x. 4.0 is
-   the release with the settings app changes.
-2. `graph.yml` names who depends on whom, and the rebuild watch rebuilds the dependents of a KWin release and of
-   each Qt minor release (workspace#44). A library release reaches an app through a pin bump in the app.
-3. The CI images with the system dependencies installed, for the apps' pull request CI (workspace#42).
-4. After step 1, the distribution packages move to the openSUSE Build Service, one format at a time (workspace#54):
-   Fedora, openSUSE, Debian, Ubuntu and an Arch binary repository. OBS rebuilds a package when KWin or Qt changes
-   in its distribution, which replaces the rebuild watch. The AUR source package and the Nix flake stay as they are.
-
-PlasmaZones moves onto the shared C++ CI in the same phase (workspace#45).
-
 ## Layout
 
-```
-plasmazones/                          — the recipes of PlasmaZones
-  arch/                               — PKGBUILD (AUR plasmazones), PKGBUILD.bin, PKGBUILD.git, the pacman hook
-  debian/                             — the Debian recipe, built in CI and on OBS
-  rpm/                                — plasmazones.spec, built in CI, on OBS and on COPR
-  obs/                                — the OBS source service and generate-dsc.sh
-  local-install/                      — install.sh and uninstall.sh of the release tarball, and web-install.sh
-  generate-changelog.sh               — the Debian and RPM changelogs and the release notes, from CHANGELOG.md
-  retarget-tree-recipes.sh            — points the recipes of a 3.5.x tag at phosphorworks/PlasmaZones
-afterglow/                            — the recipes of Afterglow
-  arch/                               — PKGBUILD (AUR source + OBS Arch_Extra), PKGBUILD.git, update-aur.sh
-  debian/                             — the Debian recipe, built in CI and on OBS
-  rpm/                                — afterglow.spec and afterglow-rpmlintrc
-  obs/                                — the OBS source service and generate-dsc.sh
-  generate-changelog.sh               — the Debian and RPM changelogs and release notes, from CHANGELOG.md
-  smoke-test.sh                       — checks the installed package: libraries, run paths, static aglow, startup
-lambent/                              — the build-only recipes of Lambent
-  arch/PKGBUILD                       — the Arch recipe
-  debian/                             — the Debian recipe
-  rpm/                                — the RPM recipe
-  smoke-test.sh                       — checks the installed package: libraries, run paths, the program starts
-phosphor/                             — the build-only recipes of Phosphor
-  arch/PKGBUILD                       — the Arch recipe
-  debian/                             — the Debian recipe
-  rpm/                                — the RPM recipe
-  smoke-test.sh                       — checks the installed package: libraries, run paths, session files, --version
-.github/workflows/
-  plasmazones-release.yml             — builds and publishes a PlasmaZones tag
-  afterglow-release.yml               — builds and publishes an Afterglow tag (and runs dry runs with build_only / PR)
-  rebuild-watch.yml                   — finds the packages whose KWin or Qt moved, and rebuilds them
-  plasmazones-recipes.yml             — checks the recipes against PlasmaZones
-  app-packages.yml                    — builds the packages of Lambent and Phosphor, and publishes nothing
-  cache-cleanup.yml                   — deletes the compiler caches no release run restores
-graph.yml                             — the packages, the channels, and the KWin and Qt versions they depend on
-tools/rebuild-plan.py                 — the plan of the rebuild watch, from graph.yml, the probes and the baselines
-tools/test_rebuild_plan.py            — its tests
-tools/recipe-pins.py                  — writes the archives that an app tree pins into its recipes
-tools/test_recipe_pins.py             — its tests
-```
+| Path | Contents |
+| --- | --- |
+| `plasmazones/` | PlasmaZones recipes (`arch/`, `debian/`, `rpm/`, `obs/`, `local-install/`), changelog generator and 3.5.x retarget script |
+| `afterglow/` | Afterglow recipes (`arch/`, `debian/`, `rpm/`, `obs/`), changelog generator and `smoke-test.sh` |
+| `lambent/`, `phosphor/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app |
+| `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
+| `graph.yml` | Packages, channels, and KWin and Qt triggers for the rebuild watch |
+| `images/` | Container definitions (`arch/`, `fedora/`) for CI images |
+| `tools/` | `rebuild-plan.py`, `recipe-pins.py` and their unit tests |
+| `docs/` | Detailed workflow, rebuild-watch and secret reference ([docs/WORKFLOWS.md](docs/WORKFLOWS.md)) |
 
 The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR
 package builds from a webhook on PlasmaZones: its `.copr/Makefile` takes `plasmazones/rpm/plasmazones.spec` and
 `plasmazones/generate-changelog.sh` from this repository.
 
-### The release workflow
-
-| Trigger | What runs |
-| --- | --- |
-| `repository_dispatch` of type `plasmazones-release`, with `client_payload.tag` | The release of that tag. PlasmaZones' `release-dispatch.yml` sends it when a `v*` tag is pushed. |
-| `workflow_dispatch` with `tag` (and `pkgrel` for a mutable release) | The release of that tag, by hand or from the rebuild watch, which publishes a rebuild when KWin or Qt moved. |
-| `workflow_dispatch` with `tag` and `build_only` | Every package build of that tag. Nothing is published. |
-| `workflow_dispatch` with `warm_cache`, and the nightly schedule | Every package build from PlasmaZones' default branch, to keep the compiler caches fresh. Nothing is published. |
-| `pull_request` that changes the workflow or `plasmazones/` | Every package build, the Nix build and the release job up to "Create Release", from the PlasmaZones branch of the same name when there is one and from the default branch otherwise. Nothing is published. |
-
-Each job checks out PlasmaZones at the tag and copies `plasmazones/` of this repository to `packaging/` in that tree,
-so the recipes run with the same paths as in the source tree of the package. Then `tools/recipe-pins.py` writes the
-archives that `cmake/PlasmaZonesDependencies.cmake` of that tree pins, and those of its phosphor-libs commit, into the
-recipes. So each tag builds and publishes with its own pins, also a tag of a release branch, and the AUR PKGBUILD and
-`.SRCINFO` and the OBS spec name the archives of the tag. A tree that already has
-`packaging/rpm/plasmazones.spec` keeps its own recipes. A dispatch from a tag push for a
-revision tag (`v<version>-r<N>`) is a no-op: the rebuild watch cuts that tag and starts the run that ships it.
-
-The release job attaches `kwin-baseline.json` to each release: the KWin and the Qt version of each channel that the
-packages were built against. The rebuild watch reads it from the latest release.
-
-### The rebuild watch
-
-`graph.yml` names each package, the triggers that it depends on (KWin, Qt), and the channels (distributions) that the
-watch probes. A KWin version counts as moved on any change, because the KWin effect plugin holds the exact version. A
-Qt version counts as moved on a new minor version, because the apps and the libraries use Qt private APIs. A package
-that does not depend on a trigger is never rebuilt for it. A library is not a trigger: a library release reaches an
-app through a pin bump in the app. The `libraries` of each package must be the phosphor-works archives that its app
-pins, which the watch checks.
-
-| Run of `rebuild-watch.yml` | What it does |
-| --- | --- |
-| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a package with releases (PlasmaZones) whose trigger moved: cuts the revision tag `v<version>-r<N>` at the commit of the latest release (when the release is immutable) or raises `pkgrel`, and starts the release workflow for it, which publishes the rebuild. For a package with no release (Lambent, Afterglow, Phosphor) whose trigger moved since the previous run: starts `app-packages.yml`, which publishes nothing. |
-| `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the tests of the plan, probes, compares and prints the plan. Starts nothing. |
-| `workflow_dispatch` with `publish` set to a package | The same rebuild for that one package, by hand, when a trigger of it moved. |
-
-A rebuild republishes the latest version as a new package revision, so it needs no word from the owner. A new
-version (a new `vX.Y.Z`) is released only when the owner tags it.
-
-### Secrets
-
-The release secrets are organization secrets of phosphorworks, shared with the PlasmaZones and packaging
-repositories, so each value is set once. GitHub never shows a value again: set one from its source with
-`gh secret set <NAME> --org phosphorworks --repos PlasmaZones,packaging`.
-
-| Secret | Used by | Access |
-| --- | --- | --- |
-| `RELEASE_TAG_TOKEN` | packaging, PlasmaZones | Token with Contents and Workflows write on phosphorworks/PlasmaZones, and Contents write on phosphorworks/packaging. The release job makes the GitHub release with it, the rebuild watch cuts revision tags with it when the owner publishes a rebuild, and PlasmaZones' release dispatch starts the release with it. |
-| `AUR_SSH_PRIVATE_KEY` | packaging | The private SSH key (not the `.pub` file) of the AUR account that maintains `plasmazones` and `plasmazones-bin`. |
-| `OBS_USERNAME`, `OBS_PASSWORD` | packaging | The build.opensuse.org account of `home:fuddlesworth`. |
+See [docs/WORKFLOWS.md](docs/WORKFLOWS.md) for workflow triggers, rebuild-watch behavior and organization secrets.
 
 ## Build and test
 
@@ -207,6 +103,18 @@ PyYAML).
 
 ## Rules
 
+### Embedded libraries
+
+- Each app ships private shared copies of its pinned phosphor libraries in `<libdir>/phosphor-works/<app>`, with no
+  headers or CMake files. Programs and plugins find them through `$ORIGIN` run paths, so nothing enters the linker
+  cache.
+- An app enables this install mode by setting `PHOSPHOR_EMBED_APP` to its name before adding a library tree. Libraries
+  link shared rather than static so loaded QML modules and Qt plugins do not carry duplicate library copies.
+- Nix packages are the exception. Each Nix package builds pinned `phosphor-libs` as its own derivation and links it
+  with `PHOSPHOR_LIBS_INSTALLED`.
+- Libraries remain 0.x with unstable ABIs and Qt private API usage, so separate distro library packages wait until 1.0
+  or an outside consumer needs one.
+
 ### Rules for recipes
 
 - A recipe names no archive that the app pins. It has a `# pinned-archives: <kind>` marker line in place of the
@@ -224,5 +132,3 @@ PyYAML).
   them only in a tree that has `settings/modules/plasmazones/CMakeLists.txt`, and says so when it skips them. The RPM
   spec also lists them only in such a tree. The CI build of Arch and the release tarball run the check of
   `arch/PKGBUILD`, and `PKGBUILD.bin` copies the checked tarball.
-- The COPR package of PlasmaZones still clones `github.com/fuddlesworth/PlasmaZones`. Fix its clone URL in COPR's
-  package settings to `https://github.com/phosphorworks/PlasmaZones`.
