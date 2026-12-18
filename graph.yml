@@ -92,7 +92,7 @@ packages:
     repo: Lambent
     pins: cmake/LambentDependencies.cmake
     triggers: [qt]
-    libraries: [phosphor-libs, phosphor-shell-libs, phosphor-engine-libs, phosphor-shader-packs, branding]
+    libraries: [phosphor-libs, phosphor-components, phosphor-shell-libs, phosphor-shader-packs, branding]
     build:
       workflow: app-packages.yml
   afterglow:

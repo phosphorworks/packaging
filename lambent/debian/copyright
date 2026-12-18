@@ -8,8 +8,8 @@ Copyright: 2026 Phosphor Works Team
 License: GPL-3.0-or-later
 
 Files: packaging/deps/phosphor-libs-*
+       packaging/deps/phosphor-components-*
        packaging/deps/phosphor-shell-libs-*
-       packaging/deps/phosphor-engine-libs-*
 Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
 Comment: The Phosphor libraries, at the commits that cmake/LambentDependencies.cmake

@@ -80,9 +80,9 @@ Requires:       hicolor-icon-theme
 
 %description
 Lambent is a desktop shell for Wayland, written in QML. Its bar shows the
-windows of each screen in their positions. Its popouts open where the window
-placement engine puts them, as windows do. It runs under each Wayland
-compositor that has wlr-layer-shell.
+windows of each screen in their positions. Its panels open as layer surfaces
+and bar drawers anchored to the bar. It runs under each Wayland compositor
+that has wlr-layer-shell.
 
 %prep
 %autosetup -n Lambent-%{version}
@@ -127,6 +127,7 @@ compositor that has wlr-layer-shell.
 %{_datadir}/icons/hicolor/*/apps/org.phosphor_works.Lambent*
 # The icons for light themes. No other package owns this theme directory.
 %{_datadir}/icons/hicolor-light/
+%{_datadir}/xdg-desktop-portal/portals/lambent.portal
 %{_userunitdir}/lambent.service
 
 %changelog
