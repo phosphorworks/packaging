@@ -30,6 +30,10 @@ License: LGPL-2.1-or-later
 Comment: The animation, surface, pointer, and overlay shader packs. Some
  shaders are GPL-3.0-or-later or BSD-3-Clause, as their own headers say.
 
+Files: packaging/deps/phosphor-branding-*
+Copyright: 2026 Phosphor Works Team
+License: CC-BY-SA-4.0
+
 Files: packaging/deps/luau-*
 Copyright: Roblox Corporation and Lua.org, PUC-Rio, as LICENSE.txt of the archive says
 License: MIT
@@ -45,6 +49,11 @@ License: GPL-3.0-or-later
 License: LGPL-2.1-or-later
  On Debian systems, the complete text of the GNU Lesser General Public
  License version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+License: CC-BY-SA-4.0
+ The license notice is in /usr/share/licenses/phosphor/CC-BY-SA-4.0.txt of
+ this package, and the complete text is at
+ https://creativecommons.org/licenses/by-sa/4.0/legalcode.
 
 License: MIT
  The complete texts for Luau and Lua are in

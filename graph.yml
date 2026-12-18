@@ -106,6 +106,6 @@ packages:
     repo: Phosphor
     pins: cmake/PhosphorCompositorDependencies.cmake
     triggers: [qt]
-    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
     build:
       workflow: app-packages.yml
