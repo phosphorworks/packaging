@@ -19,7 +19,8 @@ Summary:        Wayland compositor with a Vulkan QRhi renderer and in-process pl
 # phosphor-scripting) and Wayland protocols. BSL-1.0: the jsoncons headers
 # that phosphor-fsloader compiles in. HPND-sell-variant: Wayland protocols.
 # BSD-3-Clause and GPL-3.0-or-later: shaders of the shader packs.
-License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND HPND-sell-variant
+# CC-BY-SA-4.0: the cursor themes of the branding release.
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND HPND-sell-variant AND CC-BY-SA-4.0
 URL:            https://github.com/phosphorworks/Phosphor
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
@@ -123,6 +124,8 @@ install -Dm644 %{_vpath_builddir}/_phosphor_deps/phosphor-libs-*/COPYING.LESSER 
 %{_libdir}/qt6/plugins/phosphor-works/control/placement.so
 %{_libdir}/qt6/plugins/phosphor-works/control/phosphor.so
 %{_datadir}/phosphor-works/
+%{_datadir}/icons/Phosphor/
+%{_datadir}/icons/Phosphor-Light/
 %{_datadir}/wayland-sessions/phosphor.desktop
 %{_datadir}/xdg-desktop-portal/phosphor-portals.conf
 %{_userunitdir}/phosphor-session.target

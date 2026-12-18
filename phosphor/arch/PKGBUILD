@@ -16,7 +16,7 @@ pkgrel=1
 pkgdesc='Wayland compositor with a Qt-free core, Vulkan QRhi renderer, and in-process placement engines'
 arch=('x86_64')
 url='https://github.com/phosphorworks/Phosphor'
-license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant')
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant' 'CC-BY-SA-4.0')
 depends=(
     'qt6-base'
     'qt6-declarative'
@@ -47,7 +47,7 @@ makedepends=(
     'vulkan-headers'
 )
 # The release tarball, then the archives that the build compiles or installs:
-# the commits that cmake/PhosphorCompositorDependencies.cmake pins (version,
+# the commits and the release that cmake/PhosphorCompositorDependencies.cmake pins (version,
 # URL and SHA-256), and Luau and jsoncons, which the pinned phosphor-libs
 # commit pins in its cmake/PhosphorDependencies.cmake. They stay archives
 # (noextract): build() gives $srcdir to CMake as PHOSPHOR_DEPS_ARCHIVES, which
@@ -83,8 +83,8 @@ build() {
 package() {
     # Also installs the private copy of the Phosphor libraries in
     # /usr/lib/phosphor-works/phosphor, the placement and phosphor control
-    # modules, session files, shader packs, and the notices of compiled-in
-    # third-party code in /usr/share/licenses/phosphor.
+    # modules, session files, shader packs, cursor themes, and the notices of
+    # compiled-in third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
     install -Dm644 "Phosphor-$pkgver/LICENSES/GPL-3.0-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 build/_phosphor_deps/phosphor-libs-*/COPYING.LESSER "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"

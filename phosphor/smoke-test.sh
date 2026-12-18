@@ -30,6 +30,10 @@ for asset in \
     /usr/share/wayland-sessions/phosphor.desktop \
     /usr/share/xdg-desktop-portal/phosphor-portals.conf \
     /usr/share/phosphor-works/placement-hosts/phosphor.json \
+    /usr/share/icons/Phosphor/index.theme \
+    /usr/share/icons/Phosphor/cursors/default \
+    /usr/share/icons/Phosphor-Light/index.theme \
+    /usr/share/icons/Phosphor-Light/cursors/default \
     /usr/lib/systemd/user/phosphor-session.target; do
     if [[ ! -f "$asset" ]]; then
         echo "::error::missing installed asset $asset" >&2
