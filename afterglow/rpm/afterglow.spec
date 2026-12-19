@@ -212,15 +212,13 @@ clipboard, also on remote hosts.
 %{_bindir}/afterglow
 %{_bindir}/aglow
 %{_bindir}/aglow-mux
-%{_bindir}/aglow-agent-hook
-%{_bindir}/aglow-session-start
 # The private copy of the Phosphor libraries and their layer-shell plugin.
 # The executables find them through their $ORIGIN run paths, so nothing is in
 # the linker cache. The suite directory above it is shared by every Phosphor
 # app.
 %dir %{_libdir}/phosphor-works
 %{_libdir}/phosphor-works/%{name}/
-# The shaders, themes, shell integration, packages and the other data.
+# The shaders, themes, shell integration and the other data.
 %{_datadir}/phosphor-works/
 %{_datadir}/applications/org.phosphor_works.Afterglow.desktop
 %{_datadir}/metainfo/org.phosphor_works.Afterglow.metainfo.xml
