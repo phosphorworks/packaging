@@ -471,6 +471,7 @@ jobs:
           mkdir -p dist
           cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
           ls -l dist
+          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
           ccache --show-stats
 
       - name: Save compiler cache
@@ -634,6 +635,7 @@ jobs:
           mkdir -p dist
           cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
           ls -l dist
+          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
           ccache --show-stats
 
       - name: Save compiler cache

@@ -243,6 +243,7 @@ jobs:
           mkdir -p dist
           cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
           ls -l dist
+          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
 
       - name: Install the package and start the program
         run: |

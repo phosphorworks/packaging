@@ -739,6 +739,9 @@ jobs:
               python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
+          # Copy tools/check-kf6-floor.sh out of the tree, because the next command
+          # removes .packaging and the build step runs the check.
+          cp .packaging/tools/check-kf6-floor.sh "$RUNNER_TEMP/"
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -854,6 +857,10 @@ jobs:
           rpmbuild -bb ~/rpmbuild/SPECS/plasmazones.spec
           mkdir -p dist
           cp ~/rpmbuild/RPMS/*/*.rpm dist/
+          # A 3.5.x tag builds its own recipes, which have no KDE Frameworks floor.
+          if [ "$PLASMAZONES_RECIPES" = packaging ]; then
+              sh "$RUNNER_TEMP/check-kf6-floor.sh" dist/*.rpm
+          fi
 
       # Evicting everything this build did not touch keeps the saved cache to
       # one build's worth. A build that ran no compile through ccache means
@@ -1019,6 +1026,9 @@ jobs:
               python3 .packaging/tools/recipe-pins.py packaging
               echo "PLASMAZONES_RECIPES=packaging" >> "$GITHUB_ENV"
           fi
+          # Copy tools/check-kf6-floor.sh out of the tree, because the next command
+          # removes .packaging and the build step runs the check.
+          cp .packaging/tools/check-kf6-floor.sh "$RUNNER_TEMP/"
           rm -rf .packaging
 
       - name: Install build dependencies
@@ -1143,6 +1153,10 @@ jobs:
           rpmbuild -bb ~/rpmbuild/SPECS/plasmazones.spec
           mkdir -p dist
           cp ~/rpmbuild/RPMS/*/*.rpm dist/
+          # A 3.5.x tag builds its own recipes, which have no KDE Frameworks floor.
+          if [ "$PLASMAZONES_RECIPES" = packaging ]; then
+              sh "$RUNNER_TEMP/check-kf6-floor.sh" dist/*.rpm
+          fi
 
       # Evicting everything this build did not touch keeps the saved cache to
       # one build's worth. A build that ran no compile through ccache means
