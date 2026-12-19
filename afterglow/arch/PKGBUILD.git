@@ -17,7 +17,6 @@ depends=(
     'qt6-shadertools'
     'qt6-svg'
     'qt6-wayland'
-    'kwindowsystem'
     'wayland'
     'libxkbcommon'
     'freetype2'

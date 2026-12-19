@@ -89,7 +89,6 @@ BuildRequires:  qt6-core-private-devel
 BuildRequires:  qt6-gui-private-devel
 BuildRequires:  qt6-quick-private-devel
 BuildRequires:  qt6-svg-devel
-BuildRequires:  cmake(KF6WindowSystem)
 BuildRequires:  vulkan-devel
 # tic compiles the terminfo entry.
 BuildRequires:  ncurses-devel
@@ -102,7 +101,6 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtwayland-devel
-BuildRequires:  kf6-kwindowsystem-devel
 BuildRequires:  vulkan-headers
 # tic compiles the terminfo entry.
 BuildRequires:  ncurses
