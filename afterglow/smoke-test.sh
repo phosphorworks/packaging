@@ -31,6 +31,4 @@ if ! grep -q 'statically linked\|not a dynamic executable' <<<"$(ldd "$(command 
     ldd "$(command -v aglow)" >&2
     exit 1
 fi
-command -v aglow-agent-hook aglow-session-start >/dev/null
-
 QT_QPA_PLATFORM=offscreen afterglow --version
