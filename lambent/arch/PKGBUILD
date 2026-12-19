@@ -24,7 +24,6 @@ depends=(
     'qt6-svg'
     'qt6-wayland'
     'kirigami'
-    'kwindowsystem'
     'wayland'
     'libxkbcommon'
     'libpipewire'

@@ -57,7 +57,6 @@ BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtwayland-devel
 BuildRequires:  kf6-kirigami-devel >= 6.26.0
-BuildRequires:  kf6-kwindowsystem-devel
 BuildRequires:  wayland-devel
 BuildRequires:  libxkbcommon-devel
 BuildRequires:  vulkan-headers

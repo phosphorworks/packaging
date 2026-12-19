@@ -24,7 +24,6 @@ Build-Depends:
  qt6-wayland-dev (>= 6.11.0),
  qt6-wayland-private-dev (>= 6.11.0),
  libkirigami-dev (>= 6.26.0),
- libkf6windowsystem-dev,
  libwayland-dev,
  libxkbcommon-dev,
  libvulkan-dev,
