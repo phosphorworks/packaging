@@ -78,6 +78,49 @@ Requires:       qt6-qtwayland
 Requires:       kf6-kirigami >= 6.26.0
 Requires:       hicolor-icon-theme
 
+# The KDE Frameworks floor of the build. Each KDE Frameworks release adds API,
+# and its libraries have no symbol versions. Thus the soname requirements also
+# accept an older release than the one that the build compiled against. The
+# code of an app can use newer API when its build finds it (version checks
+# such as KCONFIG_VERSION). A PlasmaZones package built against KF 6.33 thus
+# installed over KF 6.32, and plasmazonesd then stopped on an undefined symbol.
+# Qt needs no such floor: its symbol versions (Qt_6.11) are in the soname
+# requirements.
+#
+# This spec-local dependency generator reads each ELF file of the package and
+# finds each KDE Frameworks library that the file links (libKF6*, libKirigami*).
+# For each one, it requires the build root package that owns the library, at
+# the version of the build or later. For example, a package that links KConfig
+# and builds against KF 6.33 requires kf6-kconfig(x86-64) >= 6.33.0 on Fedora,
+# and libKF6ConfigCore6(x86-64) >= 6.33.0 on openSUSE. Thus the floor follows
+# each build, with no list of libraries or package names to keep current.
+#
+# rpm ignores the exit status of a generator, but it stops the build on a
+# malformed dependency. Thus a library that no package owns stops the build.
+# When the generator gives no floor at all, the build passes. The CI build
+# jobs thus check each package with tools/check-kf6-floor.sh of the packaging
+# repository. The query format ends with a space, because rpm passes no
+# backslash escape through to rpm -qf. With the space, two owners of one
+# library give two requirements on one line, which rpm reads correctly. The
+# generator is a %%define, because a %%global expands the escaped query format
+# too early.
+%global _local_file_attrs kf6floor
+%global __kf6floor_magic ^(setuid,? )?(setgid,? )?(sticky )?ELF (32|64)-bit.*$
+%global __kf6floor_exclude_path ^/usr/lib/debug/
+%define __kf6floor_requires /bin/sh -c '\
+    while read -r file; do objdump -p "$file"; done |\
+    while read -r tag lib; do\
+        case "$tag $lib" in "NEEDED libKF6"* | "NEEDED libKirigami"*) echo "$lib";; esac\
+    done | sort -u |\
+    while read -r lib; do\
+        if dep=$(rpm -qf --qf "%%{NAME}%{?_isa} >= %%|EPOCH?{%%{EPOCH}:}:{}|%%{VERSION} " "%{_libdir}/$lib"); then\
+            echo "$dep"\
+        else\
+            echo "kf6floor: no package owns %{_libdir}/$lib" >&2\
+            echo "!no-package-owns-%{_libdir}/$lib"\
+        fi\
+    done'
+
 %description
 Lambent is a desktop shell for Wayland, written in QML. Its bar shows the
 windows of each screen in their positions. Its panels open as layer surfaces

@@ -53,7 +53,7 @@ repository is the only one that publishes it.
 | `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
 | `graph.yml` | Packages, channels, and KWin and Qt triggers for the rebuild watch |
 | `images/` | Container definitions (`arch/`, `fedora/`) for CI images |
-| `tools/` | `rebuild-plan.py`, `recipe-pins.py` and their unit tests |
+| `tools/` | `rebuild-plan.py`, `recipe-pins.py` and their unit tests, and `check-kf6-floor.sh` |
 | `docs/` | Detailed workflow, rebuild-watch and secret reference ([docs/WORKFLOWS.md](docs/WORKFLOWS.md)) |
 
 The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR
@@ -123,6 +123,11 @@ PyYAML).
   the app, because it builds a commit that is not known before the clone.
 - A recipe change that needs a change in the app (a new file in `debian/copyright`) is a change set: the
   same branch name here and in the app.
+- An RPM spec of an app that links a KDE Frameworks library has the `kf6floor` dependency generator. It requires
+  the KDE Frameworks version of the build at run time, because those libraries have no symbol versions. The block is
+  the same in each spec, so change it in all of them. Each RPM build job in CI checks its packages with
+  `tools/check-kf6-floor.sh` (the PlasmaZones jobs skip a 3.5.x tree). The script fails when a package links such a
+  library and has no floor for it.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
 - The settings app of PlasmaZones loads two control modules from `<Qt plugin dir>/phosphor-works/control/`, and
   reads its translations in `share/phosphor-works/plasmazones/translations/` and the host file
