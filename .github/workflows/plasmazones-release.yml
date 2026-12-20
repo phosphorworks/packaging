@@ -135,6 +135,7 @@ jobs:
       ref: ${{ steps.version.outputs.ref }}
       version: ${{ steps.version.outputs.version }}
       is_prerelease: ${{ steps.version.outputs.is_prerelease }}
+      is_latest: ${{ steps.newest.outputs.is_latest }}
       pkgrel: ${{ steps.version.outputs.pkgrel }}
       release_tag: ${{ steps.version.outputs.release_tag }}
       warm: ${{ needs.gate.outputs.warm }}
@@ -297,6 +298,36 @@ jobs:
           echo "pkgrel=$PKGREL" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION (prerelease=$IS_PRE, pkgrel=$PKGREL, release tag $RELEASE_TAG)"
+
+      # A patch release of an older minor (3.6.5 from v3.6 after 3.7.0), or a
+      # revision of one, is not the newest release. It must not take the
+      # "Latest" mark of the GitHub release, which rebuild-watch.yml and
+      # web-install.sh read. It must not replace the newer version on the
+      # AUR and OBS either, which hold one version each. A version is the
+      # newest when no stable tag of PlasmaZones has a higher version.
+      - name: Decide whether this is the newest release
+        id: newest
+        if: needs.gate.outputs.warm != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          IS_PRE: ${{ steps.version.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ "$IS_PRE" == "true" ]]; then
+              echo "is_latest=false" >> "$GITHUB_OUTPUT"
+              echo "A pre-release is never the newest release."
+              exit 0
+          fi
+          TAGS="$(git ls-remote --tags --refs https://github.com/phosphorworks/PlasmaZones 'refs/tags/v*')"
+          NEWEST="$(sed -nE 's#^[0-9a-f]+[[:space:]]+refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)(-r[2-9][0-9]*)?$#\1#p' <<<"$TAGS" | sort -uV | tail -n1)"
+          HIGHEST="$(printf '%s\n' "$NEWEST" "$VERSION" | sort -V | tail -n1)"
+          if [[ "$HIGHEST" == "$VERSION" ]]; then
+              IS_LATEST=true
+          else
+              IS_LATEST=false
+          fi
+          echo "is_latest=$IS_LATEST" >> "$GITHUB_OUTPUT"
+          echo "Newest stable tag: v${NEWEST:-none}. $VERSION is the newest release: $IS_LATEST"
 
       # A rebuild-only republish under the ORIGINAL tag reuses a tag that
       # already shipped. If that tag's release is immutable the assets cannot
@@ -2043,6 +2074,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
           GH_REPO: phosphorworks/PlasmaZones
           IS_PRERELEASE: ${{ needs.version.outputs.is_prerelease }}
+          IS_LATEST: ${{ needs.version.outputs.is_latest }}
           RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
           PKGREL: ${{ needs.version.outputs.pkgrel }}
         run: |
@@ -2082,10 +2114,14 @@ jobs:
           # list as an array so empty entries don't add stray empty
           # arguments to the command line.
           RELEASE_FLAGS=()
+          # A patch release of an older minor is stable but not the newest,
+          # so it says --latest=false and keeps the mark where it is.
           if [[ "$IS_PRERELEASE" == "true" ]]; then
               RELEASE_FLAGS+=(--prerelease)
-          else
+          elif [[ "$IS_LATEST" == "true" ]]; then
               RELEASE_FLAGS+=(--latest)
+          else
+              RELEASE_FLAGS+=(--latest=false)
           fi
           # Update in place when the release already exists, and NEVER delete
           # it. Deleting is not a safe way to "recreate with assets": on a repo
@@ -2119,8 +2155,9 @@ jobs:
     runs-on: ubuntu-latest
     # Skip AUR publish for pre-releases. Single source of truth: the
     # version job's `is_prerelease` output — keeps this in sync with
-    # the GH release's `--prerelease` flag automatically.
-    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    # the GH release's `--prerelease` flag automatically. Skip a release
+    # that is not the newest (is_latest) too: the AUR holds one version.
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.is_latest == 'true' && needs.version.outputs.warm != 'true'
 
     steps:
       - name: Check out PlasmaZones
@@ -2454,8 +2491,9 @@ jobs:
     runs-on: ubuntu-latest
     # Skip pre-releases — the home:fuddlesworth repo users add with
     # `zypper addrepo` is a stable channel. Single source of truth: the
-    # version job's `is_prerelease` output, same as publish-aur.
-    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.warm != 'true'
+    # version job's `is_prerelease` output, same as publish-aur. A release
+    # that is not the newest (is_latest) is skipped too, as in publish-aur.
+    if: github.repository == 'phosphorworks/packaging' && needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.is_latest == 'true' && needs.version.outputs.warm != 'true'
 
     steps:
       - name: Check out PlasmaZones
