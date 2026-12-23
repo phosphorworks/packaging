@@ -111,10 +111,10 @@ License: LGPL-2.1-or-later and MIT and HPND-sell-variant
 
 # The phosphor-components commit, pinned beside them: the QML modules that the
 # programs compile in. Phosphor.Design holds the fonts Manrope and JetBrains
-# Mono, which are OFL-1.1.
+# Mono, which are OFL-1.1. The archive of a 3.6 or 3.7 release has no fonts.
 Files: packaging/deps/phosphor-components-*.tar.gz
 Copyright: 2026 Phosphor Works Team
-           2018 The Manrope Project Authors
+           2018-2019 The Manrope Project Authors
            2020 The JetBrains Mono Project Authors
 License: LGPL-2.1-or-later and OFL-1.1
 

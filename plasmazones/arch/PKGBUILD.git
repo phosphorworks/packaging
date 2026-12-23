@@ -152,13 +152,18 @@ package() {
 # find the private libraries. The run path counts four levels up from the
 # module, from /usr/lib/qt6/plugins/phosphor-works/control to /usr/lib.
 _check_settings_modules() {
-    local module file dyn
+    local module file dyn notice
     for module in placement plasmazones; do
         file="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so"
         [[ -f $file ]] || { echo "missing: $file" >&2; return 1; }
         dyn=$(readelf -d "$file")
         printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null ||
             { echo "wrong run path: $file" >&2; return 1; }
+    done
+    # The notices of the code and the fonts that the programs compile in.
+    for notice in Lua Luau jsoncons wayland-protocols Manrope JetBrainsMono; do
+        [[ -s $pkgdir/usr/share/licenses/plasmazones/LICENSE.$notice ]] ||
+            { echo "missing: LICENSE.$notice" >&2; return 1; }
     done
     for file in \
         usr/lib/phosphor-works/plasmazones/libPhosphorControl.so.0 \

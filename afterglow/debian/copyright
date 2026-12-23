@@ -20,7 +20,7 @@ Comment: The Phosphor libraries, at the commit that
 
 Files: packaging/deps/phosphor-components-*
 Copyright: 2026 Phosphor Works Team
-           2018 The Manrope Project Authors
+           2018-2019 The Manrope Project Authors
            2020 The JetBrains Mono Project Authors
 License: LGPL-2.1-or-later AND OFL-1.1
 Comment: Phosphor.Design and Phosphor.Style, at the commit that
