@@ -38,6 +38,7 @@ depends=(
     'kirigami'
     'qt6-wayland'
     'kwin>=6.7.0'
+    'libpipewire'
     # plasmazonesd draws its overlays through Vulkan only.
     'vulkan-icd-loader'
 )

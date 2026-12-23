@@ -76,6 +76,7 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64 aarch64
 
 # Build tools
+BuildRequires:  pkgconf-pkg-config
 # wayland-scanner: protocol-glue code generator, located by CMake via
 # find_program (the root CMakeLists.txt and phosphor-libs/libs/phosphor-wayland/CMakeLists.txt).
 # Depend on the pkgconfig(wayland-scanner) capability, not the bare
@@ -84,6 +85,8 @@ ExclusiveArch:  x86_64 aarch64
 # wayland-scanner binary and wayland-scanner.pc on Fedora and openSUSE, so
 # the pkgconfig capability resolves everywhere and pulls in the executable.
 BuildRequires:  pkgconfig(wayland-scanner)
+# Native PipeWire audio capture for phosphor-audio.
+BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
 BuildRequires:  cmake >= 3.23
 BuildRequires:  extra-cmake-modules >= 6.26.0
 BuildRequires:  gcc-c++

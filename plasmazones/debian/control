@@ -41,6 +41,7 @@ Build-Depends:
  debhelper-compat (= 13),
  cmake (>= 3.23),
  ninja-build,
+ pkgconf,
  extra-cmake-modules (>= 6.26.0),
  pkg-kde-tools,
  qt6-base-dev (>= 6.11.0),
@@ -59,6 +60,8 @@ Build-Depends:
  kwin-dev (>= 6.7.0),
  libxkbcommon-dev,
  libwayland-dev,
+# Native PipeWire audio capture for phosphor-audio.
+ libpipewire-0.3-dev (>= 1.0.0),
 # KWinConfig.cmake does find_dependency(Libdrm), so configuring the KWin
 # effect needs libdrm's headers even though we never include them ourselves.
  libdrm-dev,

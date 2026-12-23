@@ -59,6 +59,8 @@ BuildRequires:  extra-cmake-modules
 BuildRequires:  pkgconfig(wayland-scanner)
 BuildRequires:  pkgconfig(wayland-client)
 BuildRequires:  pkgconfig(xkbcommon)
+# Native PipeWire audio capture for phosphor-audio.
+BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
 BuildRequires:  pkgconfig(freetype2)
 BuildRequires:  pkgconfig(harfbuzz)
 BuildRequires:  pkgconfig(fribidi)
