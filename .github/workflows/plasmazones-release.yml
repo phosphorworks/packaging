@@ -1706,7 +1706,7 @@ jobs:
 
       - name: Validate package
         # continue-on-error rather than `|| true`, matching the draft step in
-        # PlasmaZones' ci.yml: namcap's advisory warnings should not red a release, but the
+        # PlasmaZones' draft-package.yml: namcap's advisory warnings should not red a release, but the
         # intent belongs in the step definition where it is visible, not
         # hidden in a shell operator that makes the step unconditionally
         # green.
@@ -1769,7 +1769,7 @@ jobs:
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Install Nix
-        # SHA-pinned to match PlasmaZones' ci.yml. Bump them together when verifying a new release.
+        # SHA-pinned to match cpp-ci.yml of the workspace. Bump them together when verifying a new release.
         uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
@@ -1777,7 +1777,7 @@ jobs:
       - name: Build via flake
         # --fallback: build from source if a binary substitute fails, so
         # transient cache.nixos.org corruption (e.g. a hash mismatch on a
-        # transitive dep's NAR) can't red a release. Mirrors PlasmaZones' ci.yml.
+        # transitive dep's NAR) can't red a release. Mirrors cpp-ci.yml of the workspace.
         run: nix build -L --fallback .#default
 
       - name: Verify package version
