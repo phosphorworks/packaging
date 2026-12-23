@@ -42,7 +42,8 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 # protocols are HPND-sell-variant, the others MIT.
 #
 # OFL-1.1 covers the fonts Manrope and JetBrains Mono, which Phosphor.Design
-# compiles into the programs.
+# compiles into the programs. A tree of the 3.6 or 3.7 line has no fonts, so
+# the tag names one license more than such a package needs.
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND CC0-1.0 AND HPND-sell-variant AND OFL-1.1
 URL:            https://github.com/phosphorworks/PlasmaZones
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
@@ -363,6 +364,18 @@ else
         { echo "Source0 has control modules, but the unpacked tree has none." >&2; exit 1; }
     echo "This tree builds no control modules. Their check is skipped."
 fi
+# The notices of the code and the fonts that the programs compile in. %%files
+# takes their whole directory, so a missing one stops the build here.
+# The 4.0 line has the fonts, and it is the first with version 12 of the
+# config. A tree of the 3.6 or 3.7 line has none.
+notices="Lua Luau jsoncons wayland-protocols"
+if [ -f "$pzsrc/libs/plasmazones-core/src/config/configmigration_v12.cpp" ]; then
+    notices="$notices Manrope JetBrainsMono"
+fi
+for notice in $notices; do
+    test -s "%{buildroot}%{_datadir}/licenses/%{name}/LICENSE.$notice" ||
+        { echo "missing: LICENSE.$notice" >&2; exit 1; }
+done
 for file in \
     %{_libdir}/phosphor-works/%{name}/libPhosphorControl.so.0 \
     %{_datadir}/phosphor-works/placement-hosts/%{name}.json \

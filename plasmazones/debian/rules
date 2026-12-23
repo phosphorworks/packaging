@@ -53,6 +53,16 @@ override_dh_auto_install:
 	else \
 		echo "This tree builds no control modules. Their check is skipped."; \
 	fi
+	# The notices of the code and the fonts that the programs compile in.
+	# The 4.0 line has the fonts, and it is the first with version 12 of the
+	# config. A tree of the 3.6 or 3.7 line has none.
+	set -e; notices="Lua Luau jsoncons wayland-protocols"; \
+	if [ -f libs/plasmazones-core/src/config/configmigration_v12.cpp ]; then \
+		notices="$$notices Manrope JetBrainsMono"; \
+	fi; \
+	for notice in $$notices; do \
+		test -s "$(PZ_ROOT)/usr/share/licenses/plasmazones/LICENSE.$$notice" || { echo "missing: LICENSE.$$notice" >&2; exit 1; }; \
+	done
 	set -e; for file in \
 		$(PZ_LIBDIR)/phosphor-works/plasmazones/libPhosphorControl.so.0 \
 		/usr/share/phosphor-works/placement-hosts/plasmazones.json \

@@ -145,7 +145,7 @@ package() {
 # A tree of the 3.6 line builds no control modules (its settings app holds its
 # pages), so the modules are checked only in a tree that builds them.
 _check_settings_modules() {
-    local tree=$1 module file dyn
+    local tree=$1 module file dyn notice notices
     if [[ -f $tree/settings/modules/plasmazones/CMakeLists.txt ]]; then
         for module in placement plasmazones; do
             file="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so"
@@ -157,6 +157,15 @@ _check_settings_modules() {
     else
         echo "This tree builds no control modules. Their check is skipped."
     fi
+    # The notices of the code and the fonts that the programs compile in.
+    # The 4.0 line has the fonts, and it is the first with version 12 of the
+    # config. A tree of the 3.6 or 3.7 line has none.
+    notices=(Lua Luau jsoncons wayland-protocols)
+    [[ ! -f $tree/libs/plasmazones-core/src/config/configmigration_v12.cpp ]] || notices+=(Manrope JetBrainsMono)
+    for notice in "${notices[@]}"; do
+        [[ -s $pkgdir/usr/share/licenses/plasmazones/LICENSE.$notice ]] ||
+            { echo "missing: LICENSE.$notice" >&2; return 1; }
+    done
     for file in \
         usr/lib/phosphor-works/plasmazones/libPhosphorControl.so.0 \
         usr/share/phosphor-works/placement-hosts/plasmazones.json \
