@@ -20,10 +20,12 @@ Comment: The Phosphor libraries, at the commit that
 
 Files: packaging/deps/phosphor-components-*
 Copyright: 2026 Phosphor Works Team
-License: LGPL-2.1-or-later
+           2018 The Manrope Project Authors
+           2020 The JetBrains Mono Project Authors
+License: LGPL-2.1-or-later AND OFL-1.1
 Comment: Phosphor.Design and Phosphor.Style, at the commit that
  cmake/AfterglowDependencies.cmake pins. Afterglow links them as static QML
- modules.
+ modules. They hold the fonts Manrope and JetBrains Mono, which are OFL-1.1.
 
 Files: packaging/deps/phosphor-branding-*
 Copyright: 2026 Phosphor Works Team
@@ -98,3 +100,7 @@ License: IJG
 
 License: BSD-3-Clause
  The complete texts are in /usr/share/licenses/afterglow/ of this package.
+
+License: OFL-1.1
+ The complete texts are in /usr/share/licenses/afterglow/LICENSE.Manrope and
+ /usr/share/licenses/afterglow/LICENSE.JetBrainsMono of this package.

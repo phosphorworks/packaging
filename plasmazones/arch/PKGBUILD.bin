@@ -19,7 +19,7 @@ url='https://github.com/phosphorworks/PlasmaZones'
 # bundled Phosphor component shared libraries are LGPL-2.1-or-later. The
 # binary tarball contains all of them so both licenses apply to this
 # package.
-license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'CC0-1.0' 'HPND-sell-variant')
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'CC0-1.0' 'HPND-sell-variant' 'OFL-1.1')
 
 # KWin: minimum version, NOT an exact pin. The kwin-effect plugin's IID embeds
 # KWin's exact upstream version string and KWin refuses to load an effect whose

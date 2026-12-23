@@ -40,7 +40,10 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 # wayland-scanner generates their interface tables from the protocol XML, and
 # each XML carries its notice. The wlroots protocols and the data-control
 # protocols are HPND-sell-variant, the others MIT.
-License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND CC0-1.0 AND HPND-sell-variant
+#
+# OFL-1.1 covers the fonts Manrope and JetBrains Mono, which Phosphor.Design
+# compiles into the programs.
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND CC0-1.0 AND HPND-sell-variant AND OFL-1.1
 URL:            https://github.com/phosphorworks/PlasmaZones
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # 1 when the source tree builds the two control modules of the settings app,
@@ -397,16 +400,10 @@ echo ""
 %files
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
-# The notices of the code the Phosphor libraries compile in, which their
-# CMake installs into PlasmaZones' license directory (PHOSPHOR_EMBED_APP): the
-# MIT licenses of the bundled Luau runtime and of Lua, from which it
-# derives, the BSL-1.0 license of the bundled jsoncons headers, and
-# the MIT and HPND-sell-variant notices of the Wayland protocols that
-# phosphor-wayland compiles into its library and QPA plugin.
-%license %{_datadir}/licenses/%{name}/LICENSE.Luau
-%license %{_datadir}/licenses/%{name}/LICENSE.Lua
-%license %{_datadir}/licenses/%{name}/LICENSE.jsoncons
-%license %{_datadir}/licenses/%{name}/LICENSE.wayland-protocols
+# The notices of the code and the fonts that the Phosphor libraries compile
+# in. Their CMake installs one file for each into PlasmaZones' license
+# directory (PHOSPHOR_EMBED_APP), so the list follows the tree that is built.
+%license %{_datadir}/licenses/%{name}/
 %doc README.md
 
 # Executables — globbed by the plasmazones prefix (plasmazonesd plus

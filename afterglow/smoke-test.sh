@@ -31,4 +31,13 @@ if ! grep -q 'statically linked\|not a dynamic executable' <<<"$(ldd "$(command 
     ldd "$(command -v aglow)" >&2
     exit 1
 fi
+
+# The license texts of the bundled fonts, which the OFL requires in each copy.
+for font in Manrope JetBrainsMono; do
+    if [[ ! -s "/usr/share/licenses/afterglow/LICENSE.$font" ]]; then
+        echo "::error::missing the license text of the font $font" >&2
+        exit 1
+    fi
+done
+
 QT_QPA_PLATFORM=offscreen afterglow --version

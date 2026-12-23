@@ -1591,7 +1591,7 @@ jobs:
           pkgdesc="Window snapping, tiling and scrolling for KDE Plasma"
           arch=('x86_64')
           url="https://github.com/phosphorworks/PlasmaZones"
-          license=('GPL-3.0-or-later' 'LGPL-2.1-or-later')
+          license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'CC0-1.0' 'HPND-sell-variant' 'OFL-1.1')
           # KWin minimum, not an exact pin — mirrors packaging/arch/PKGBUILD.
           # An exact pin holds KWin back on -Syu and strands the desktop in a
           # half-upgraded Plasma; the mismatched effect is harmless (KWin skips
