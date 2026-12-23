@@ -16,7 +16,7 @@ pkgrel=1
 pkgdesc='Wayland compositor with a Qt-free core, Vulkan QRhi renderer, and in-process placement engines'
 arch=('x86_64')
 url='https://github.com/phosphorworks/Phosphor'
-license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant' 'CC-BY-SA-4.0')
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant' 'CC-BY-SA-4.0' 'OFL-1.1')
 depends=(
     'qt6-base'
     'qt6-declarative'

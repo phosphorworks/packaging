@@ -8,7 +8,6 @@ Copyright: 2026 Phosphor Works Team
 License: GPL-3.0-or-later
 
 Files: packaging/deps/phosphor-libs-*
-       packaging/deps/phosphor-components-*
        packaging/deps/phosphor-shell-libs-*
 Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
@@ -16,6 +15,14 @@ Comment: The Phosphor libraries, at the commits that cmake/LambentDependencies.c
  pins. Lambent installs a private copy of them. The Wayland protocols that
  phosphor-wayland compiles in are MIT or HPND-sell-variant, as each protocol
  file says.
+
+Files: packaging/deps/phosphor-components-*
+Copyright: 2026 Phosphor Works Team
+           2018 The Manrope Project Authors
+           2020 The JetBrains Mono Project Authors
+License: LGPL-2.1-or-later AND OFL-1.1
+Comment: The QML modules of the Phosphor design language. They hold the fonts
+ Manrope and JetBrains Mono, which are OFL-1.1.
 
 Files: packaging/deps/phosphor-shader-packs-*
 Copyright: 2026 Phosphor Works Team
@@ -55,3 +62,7 @@ License: MIT
 License: BSL-1.0
  The complete text is in /usr/share/licenses/lambent/LICENSE.jsoncons of this
  package.
+
+License: OFL-1.1
+ The complete texts are in /usr/share/licenses/lambent/LICENSE.Manrope and
+ /usr/share/licenses/lambent/LICENSE.JetBrainsMono of this package.

@@ -22,8 +22,9 @@ Summary:        Terminal for Wayland with shader effects and Luau scripts
 # phosphor-wayland compiles in. Zlib, BSD-2-Clause, libpng-2.0, IJG,
 # BSD-3-Clause and MIT: zlib-ng, xxHash, libpng, libjpeg-turbo, libwebp and
 # Little CMS. Unicode-3.0: the Unicode Character Database. CC-BY-SA-4.0: the
-# icons of the branding release. CC0-1.0: the AppStream metadata.
-License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND HPND-sell-variant AND Zlib AND BSD-2-Clause AND BSD-3-Clause AND libpng-2.0 AND IJG AND Unicode-3.0 AND CC-BY-SA-4.0 AND CC0-1.0
+# icons of the branding release. CC0-1.0: the AppStream metadata. OFL-1.1: the
+# fonts Manrope and JetBrains Mono, which Phosphor.Design compiles in.
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND HPND-sell-variant AND Zlib AND BSD-2-Clause AND BSD-3-Clause AND libpng-2.0 AND IJG AND Unicode-3.0 AND CC-BY-SA-4.0 AND CC0-1.0 AND OFL-1.1
 URL:            https://github.com/phosphorworks/Afterglow
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 

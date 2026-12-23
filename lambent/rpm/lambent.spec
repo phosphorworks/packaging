@@ -20,8 +20,9 @@ Summary:        Desktop shell for Wayland, written in QML
 # Wayland protocols that phosphor-wayland compiles in.
 # BSD-3-Clause and GPL-3.0-or-later: shaders of the decoration packs.
 # CC-BY-SA-4.0: the icons of the branding release. CC0-1.0: the AppStream
-# metadata.
-License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND HPND-sell-variant AND CC-BY-SA-4.0 AND CC0-1.0
+# metadata. OFL-1.1: the fonts
+# Manrope and JetBrains Mono, which Phosphor.Design compiles in.
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND HPND-sell-variant AND CC-BY-SA-4.0 AND CC0-1.0 AND OFL-1.1
 URL:            https://github.com/phosphorworks/Lambent
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 

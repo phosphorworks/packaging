@@ -68,5 +68,13 @@ for module_name in placement.so phosphor.so; do
     fi
 done
 
+# The license texts of the bundled fonts, which the OFL requires in each copy.
+for font in Manrope JetBrainsMono; do
+    if [[ ! -s "/usr/share/licenses/phosphor/LICENSE.$font" ]]; then
+        echo "::error::missing the license text of the font $font" >&2
+        exit 1
+    fi
+done
+
 phosphor --version
 phosphorctl --version

@@ -16,13 +16,20 @@ Comment: Bundled upstream Wayland protocol XML files compiled into phosphor.
 
 Files: packaging/deps/phosphor-libs-*
        packaging/deps/phosphor-engine-libs-*
-       packaging/deps/phosphor-components-*
 Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
 Comment: The Phosphor libraries, at the commits that
  cmake/PhosphorCompositorDependencies.cmake pins. Phosphor installs a private
  copy of them. The Wayland protocols that Phosphor and phosphor-wayland compile
  in are MIT or HPND-sell-variant, as each protocol file says.
+
+Files: packaging/deps/phosphor-components-*
+Copyright: 2026 Phosphor Works Team
+           2018 The Manrope Project Authors
+           2020 The JetBrains Mono Project Authors
+License: LGPL-2.1-or-later AND OFL-1.1
+Comment: The QML modules of the Phosphor design language. They hold the fonts
+ Manrope and JetBrains Mono, which are OFL-1.1.
 
 Files: packaging/deps/phosphor-shader-packs-*
 Copyright: 2026 Phosphor Works Team
@@ -69,3 +76,7 @@ License: HPND-sell-variant
 License: BSL-1.0
  The complete text is in /usr/share/licenses/phosphor/LICENSE.jsoncons of this
  package.
+
+License: OFL-1.1
+ The complete texts are in /usr/share/licenses/phosphor/LICENSE.Manrope and
+ /usr/share/licenses/phosphor/LICENSE.JetBrainsMono of this package.
