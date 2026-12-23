@@ -169,6 +169,7 @@ that has wlr-layer-shell.
 %{_datadir}/icons/hicolor/*/apps/org.phosphor_works.Lambent*
 # The icons for light themes. No other package owns this theme directory.
 %{_datadir}/icons/hicolor-light/
+%{_datadir}/dbus-1/services/org.freedesktop.impl.portal.desktop.lambent.service
 %{_datadir}/xdg-desktop-portal/portals/lambent.portal
 %{_userunitdir}/lambent.service
 
