@@ -25,6 +25,7 @@ depends=(
     'qt6-wayland'
     'wayland'
     'libxkbcommon'
+    'libpipewire'
     'freetype2'
     'harfbuzz'
     'fribidi'
@@ -49,7 +50,6 @@ makedepends=(
 optdepends=(
     'vulkan-driver: the Vulkan driver for the GPU, which afterglow needs to draw'
     'bash-completion: completions of afterglow and aglow in Bash'
-    'cava: system audio for the audio-reactive shaders'
     'imagemagick: more image formats in aglow icat'
 )
 # The release tarball, then the archives that the build compiles or installs:

@@ -29,6 +29,8 @@ Build-Depends:
  qt6-wayland-private-dev (>= 6.11.0),
  libwayland-dev,
  libxkbcommon-dev,
+# Native PipeWire audio capture for phosphor-audio.
+ libpipewire-0.3-dev (>= 1.0.0),
  libvulkan-dev,
  libfreetype-dev,
  libharfbuzz-dev,

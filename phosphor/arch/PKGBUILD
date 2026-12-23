@@ -30,6 +30,7 @@ depends=(
     'libinput'
     'seatd'
     'libxkbcommon'
+    'libpipewire'
     'libxcb'
     'xcb-util-wm'
     'vulkan-icd-loader'

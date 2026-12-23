@@ -778,10 +778,10 @@ jobs:
       - name: Install build dependencies
         run: |
           dnf install -y \
-            cmake ninja-build extra-cmake-modules gcc-c++ \
+            cmake ninja-build extra-cmake-modules gcc-c++ pkgconf-pkg-config \
             qt6-qtbase-devel qt6-qtbase-private-devel \
             qt6-qtdeclarative-devel qt6-qttools-devel qt6-qtshadertools-devel qt6-qtsvg-devel \
-            kwin-devel wayland-devel vulkan-loader-devel vulkan-headers libepoxy-devel libdrm-devel \
+            kwin-devel wayland-devel pipewire-devel vulkan-loader-devel vulkan-headers libepoxy-devel libdrm-devel \
             kf6-kconfig-devel kf6-kconfigwidgets-devel \
             kf6-kirigami-devel \
             kf6-kcmutils-devel \
@@ -1088,7 +1088,7 @@ jobs:
               tree_only+=(qt6-quick-private-devel)
           fi
           install_with_retry \
-            cmake ninja extra-cmake-modules gcc-c++ \
+            cmake ninja extra-cmake-modules gcc-c++ pkgconf-pkg-config \
             qt6-core-private-devel qt6-gui-private-devel "${tree_only[@]}" \
             'cmake(Qt6Core)' 'cmake(Qt6DBus)' 'cmake(Qt6Gui)' \
             'cmake(Qt6Qml)' 'cmake(Qt6Quick)' 'cmake(Qt6QuickControls2)' \
@@ -1100,7 +1100,7 @@ jobs:
             'cmake(KF6GlobalAccel)' \
             'cmake(KF6WindowSystem)' \
             kwin6-devel wayland-devel vulkan-devel 'cmake(Qt6WaylandClient)' 'cmake(Qt6WaylandClientPrivate)' 'cmake(PlasmaActivities)' \
-            'pkgconfig(systemd)'
+            'pkgconfig(libpipewire-0.3)' 'pkgconfig(systemd)'
 
       - name: Setup rpmbuild
         run: rpmdev-setuptree
@@ -1317,7 +1317,7 @@ jobs:
           pacman -S --noconfirm --needed \
             cmake ninja extra-cmake-modules base-devel \
             qt6-base qt6-declarative qt6-tools qt6-shadertools qt6-svg \
-            kwin wayland vulkan-headers vulkan-icd-loader libepoxy libdrm \
+            kwin wayland libpipewire vulkan-headers vulkan-icd-loader libepoxy libdrm \
             kconfig kconfigwidgets \
             kcmutils kglobalaccel \
             qt6-wayland plasma-activities
@@ -1543,7 +1543,7 @@ jobs:
             kconfig kconfigwidgets \
             kcmutils kglobalaccel \
             qt6-wayland plasma-activities \
-            vulkan-headers vulkan-icd-loader
+            libpipewire vulkan-headers vulkan-icd-loader
 
       # The archives the build compiles in, pinned in
       # cmake/PlasmaZonesDependencies.cmake and in the pinned phosphor-libs
@@ -1605,6 +1605,7 @@ jobs:
               # declares it and this array says it mirrors that file.
               'kcolorscheme'
               'kwin>=6.7.0'
+              'libpipewire'
           )
           makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'ninja')
           optdepends=('plasma-activities: activity-based layouts')

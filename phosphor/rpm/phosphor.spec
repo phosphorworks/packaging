@@ -63,6 +63,8 @@ BuildRequires:  pkgconfig(libudev)
 BuildRequires:  pkgconfig(libinput)
 BuildRequires:  pkgconfig(libseat)
 BuildRequires:  pkgconfig(xkbcommon) >= 1.5.0
+# Native PipeWire audio capture for phosphor-audio.
+BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
 BuildRequires:  pkgconfig(xcb)
 BuildRequires:  pkgconfig(xcb-composite)
 BuildRequires:  pkgconfig(xcb-icccm)
