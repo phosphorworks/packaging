@@ -4,9 +4,9 @@
 #
 # Checks an installed Phosphor package: each program finds every library that
 # it links, the Phosphor libraries come from the private directory of Phosphor,
-# session files and control modules exist, and phosphor and phosphorctl print
-# their versions. .github/workflows/app-packages.yml runs it after it installs
-# the package.
+# session files, control modules, the completion scripts and the man page of
+# phosphorctl exist, and phosphor and phosphorctl print their versions.
+# .github/workflows/app-packages.yml runs it after it installs the package.
 
 set -euo pipefail
 
@@ -75,6 +75,40 @@ for font in Manrope JetBrainsMono; do
         exit 1
     fi
 done
+
+# The completion scripts, each the one that phosphorctl prints for its shell.
+# Debian has a zsh folder of its own.
+zsh_folder=/usr/share/zsh/site-functions
+if [[ -f /etc/debian_version ]]; then
+    zsh_folder=/usr/share/zsh/vendor-completions
+fi
+declare -A scripts=(
+    [bash]=/usr/share/bash-completion/completions/phosphorctl
+    [zsh]="$zsh_folder/_phosphorctl"
+    [fish]=/usr/share/fish/vendor_completions.d/phosphorctl.fish
+)
+for shell in "${!scripts[@]}"; do
+    # In [[ ]], a command that fails would not stop this test.
+    printed="$(phosphorctl completion "$shell")"
+    installed="$(cat "${scripts[$shell]}")"
+    if [[ "$printed" != "$installed" ]]; then
+        echo "::error::${scripts[$shell]} is not the $shell completion script of phosphorctl" >&2
+        exit 1
+    fi
+done
+
+# The man page. A container image can leave out the file, so ask the package.
+if command -v rpm >/dev/null && rpm -q phosphor >/dev/null 2>&1; then
+    files="$(rpm -ql phosphor)"
+elif command -v dpkg >/dev/null; then
+    files="$(dpkg -L phosphor)"
+else
+    files="$(pacman -Qlq phosphor)"
+fi
+if ! grep -q '/man1/phosphorctl\.1' <<<"$files"; then
+    echo "::error::the package has no man page of phosphorctl" >&2
+    exit 1
+fi
 
 phosphor --version
 phosphorctl --version
