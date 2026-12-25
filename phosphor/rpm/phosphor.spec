@@ -117,6 +117,10 @@ install -Dm644 %{_vpath_builddir}/_phosphor_deps/phosphor-libs-*/COPYING.LESSER 
 %doc README.md
 %{_bindir}/phosphor
 %{_bindir}/phosphorctl
+%{_mandir}/man1/phosphorctl.1*
+%{_datadir}/bash-completion/completions/phosphorctl
+%{_datadir}/zsh/site-functions/_phosphorctl
+%{_datadir}/fish/vendor_completions.d/phosphorctl.fish
 # The private copy of the Phosphor libraries. The executables find them through
 # their $ORIGIN run paths, so nothing is in the linker cache. The suite
 # directory above it is shared by every Phosphor app.
