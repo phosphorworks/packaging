@@ -91,7 +91,7 @@ BuildRequires:  pkgconf-pkg-config
 BuildRequires:  pkgconfig(wayland-scanner)
 # Native PipeWire audio capture for phosphor-audio.
 BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
-BuildRequires:  cmake >= 3.23
+BuildRequires:  cmake >= 3.24
 BuildRequires:  extra-cmake-modules >= 6.26.0
 BuildRequires:  gcc-c++
 %if 0%{?suse_version}
