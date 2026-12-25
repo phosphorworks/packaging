@@ -157,6 +157,10 @@ that has wlr-layer-shell.
 %doc README.md
 %{_bindir}/lambent
 %{_bindir}/lambentctl
+%{_mandir}/man1/lambentctl.1*
+%{_datadir}/bash-completion/completions/lambentctl
+%{_datadir}/zsh/site-functions/_lambentctl
+%{_datadir}/fish/vendor_completions.d/lambentctl.fish
 # The private copy of the Phosphor libraries and their layer-shell plugin.
 # The executables find them through their $ORIGIN run paths, so nothing is in
 # the linker cache. The suite directory above it is shared by every Phosphor
