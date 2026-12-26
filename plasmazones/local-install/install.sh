@@ -191,6 +191,30 @@ echo "Copying files..."
 mkdir -p "$PREFIX"
 cp -rT "$DIST_ROOT" "$PREFIX/"
 
+# Remove files and empty directories from the previous manifest that the new
+# tarball does not ship. This cleans up the retired 3.x D-Bus files.
+if [ -f "$MANIFEST_FILE" ]; then
+    while IFS= read -r line; do
+        [[ "$line" =~ ^#.*$ ]] && continue
+        [[ -z "$line" ]] && continue
+        [[ "$line" =~ ^DIR:.*$ ]] && continue
+        [[ "$line" == /* || "$line" =~ (^|/)\.\.(/|$) ]] && continue
+        if [ ! -e "$DIST_ROOT/$line" ] && [ ! -L "$DIST_ROOT/$line" ]; then
+            if [ -f "$PREFIX/$line" ] || [ -L "$PREFIX/$line" ]; then
+                rm -f "$PREFIX/$line"
+            fi
+        fi
+    done < "$MANIFEST_FILE"
+
+    while IFS= read -r dir; do
+        [[ -z "$dir" || "$dir" == "." ]] && continue
+        [[ "$dir" == /* || "$dir" =~ (^|/)\.\.(/|$) ]] && continue
+        if [ ! -d "$DIST_ROOT/$dir" ] && [ -d "$PREFIX/$dir" ]; then
+            rmdir "$PREFIX/$dir" 2>/dev/null || true
+        fi
+    done < <(grep '^DIR: ' "$MANIFEST_FILE" 2>/dev/null | sed 's/^DIR: //' | sort -r || true)
+fi
+
 # 2. Generate manifest with version header
 echo "Generating installation manifest..."
 mkdir -p "$PREFIX/share/phosphor-works/plasmazones"

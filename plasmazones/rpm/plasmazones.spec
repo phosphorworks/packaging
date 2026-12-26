@@ -53,6 +53,13 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # unpacks the source, so the spec reads the list of Source0. %%install stops
 # the build when the unpacked tree does not agree.
 %global control_modules %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/settings/modules/plasmazones/CMakeLists.txt" >/dev/null 2>&1 && echo 1 || echo 0)
+# 1 when the source tree installs the org.phosphor_works.Placement D-Bus
+# service and interface XML files, else 0. Trees of the 3.6 and 3.7 lines
+# install them. The 4.0 line retires them. %%files must know this when rpm
+# parses the spec, before %%prep unpacks the source, so the spec reads the
+# list of Source0. %%install stops the build when the unpacked tree does not
+# agree.
+%global placement_dbus %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/plasmazones/data/org.phosphor_works.Placement.service.in" >/dev/null 2>&1 && echo 1 || echo 0)
 
 # The archives the build compiles in or installs: the phosphor-libs,
 # phosphor-engine-libs and phosphor-components commits, the branding release
@@ -364,6 +371,17 @@ else
         { echo "Source0 has control modules, but the unpacked tree has none." >&2; exit 1; }
     echo "This tree builds no control modules. Their check is skipped."
 fi
+# Trees of the 3.6 and 3.7 lines install the org.phosphor_works.Placement D-Bus
+# service and interface XML files. The 4.0 line retires them. %%files lists
+# them only when placement_dbus is 1. The two tests below stop the build when
+# the unpacked tree and Source0 do not agree.
+if [ -f "$pzsrc/plasmazones/data/org.phosphor_works.Placement.service.in" ]; then
+    test %{placement_dbus} = 1 ||
+        { echo "The tree installs D-Bus placement files, but %%files does not list them. rpm did not find PlasmaZones-%{version}/plasmazones/data/org.phosphor_works.Placement.service.in in Source0 when it parsed the spec." >&2; exit 1; }
+else
+    test %{placement_dbus} = 0 ||
+        { echo "Source0 has D-Bus placement files, but the unpacked tree has none." >&2; exit 1; }
+fi
 # The notices of the code and the fonts that the programs compile in. %%files
 # takes their whole directory, so a missing one stops the build here.
 # The 4.0 line has the fonts, and it is the first with version 12 of the
@@ -465,11 +483,13 @@ echo ""
 # KCM sub-modules (System Settings)
 %{_libdir}/qt6/plugins/plasma/kcms/systemsettings/kcm_plasmazones_*.so
 
-# D-Bus interfaces
+%if %{placement_dbus}
+# D-Bus interfaces (3.6 and 3.7 lines, retired in 4.0)
 %{_datadir}/dbus-1/interfaces/org.phosphor_works.*.xml
 
-# D-Bus session activation file (daemon auto-launch on first bus call)
+# D-Bus session activation file (3.6 and 3.7 lines, retired in 4.0)
 %{_datadir}/dbus-1/services/org.phosphor_works.Placement.service
+%endif
 
 # Desktop files
 %{_datadir}/applications/org.phosphor_works.*.desktop
