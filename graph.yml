@@ -116,3 +116,10 @@ packages:
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
     build:
       workflow: app-packages.yml
+  lanthorn:
+    repo: Lanthorn
+    pins: cmake/LanthornDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-components, phosphor-shell-libs, branding]
+    build:
+      workflow: app-packages.yml

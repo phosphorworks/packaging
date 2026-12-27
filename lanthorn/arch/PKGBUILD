@@ -1,0 +1,90 @@
+# Maintainer: Phosphor Works Team <fuddlesworth at users dot noreply dot github dot com>
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Arch recipe of Lanthorn. Lanthorn has no release yet:
+# .github/workflows/app-packages.yml of the packaging repository builds this
+# recipe from Lanthorn's default branch and publishes nothing. It sets pkgver
+# to the version in Lanthorn's project() call and puts the source tarball next
+# to this file, so makepkg does not download the tag.
+#
+# Requires Qt 6.11.
+
+pkgname=lanthorn
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Moddable Wayland greeter for greetd and Phosphor'
+arch=('x86_64')
+url='https://github.com/phosphorworks/Lanthorn'
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'HPND-sell-variant' 'CC-BY-SA-4.0' 'CC0-1.0' 'OFL-1.1')
+depends=(
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-shadertools'
+    'qt6-svg'
+    'qt6-wayland'
+    'wayland'
+    'libxkbcommon'
+    'libarchive'
+    'hicolor-icon-theme'
+)
+optdepends=(
+    'greetd: login daemon that authenticates users and launches sessions'
+    'phosphor: Wayland compositor that runs Lanthorn in kiosk mode'
+)
+makedepends=(
+    'cmake'
+    'extra-cmake-modules'
+    'ninja'
+    'pkgconf'
+    # phosphor-libs builds in-tree from source before phosphor_install_embedded
+    # selects the libraries that lanthorn links.
+    'wayland-protocols'
+    'vulkan-headers'
+    'libpipewire'
+)
+# The release tarball, then the archives that the build compiles or installs:
+# the commits and the release that cmake/LanthornDependencies.cmake pins
+# (version, URL and SHA-256), and Luau and jsoncons, which the pinned
+# phosphor-libs commit pins in its cmake/PhosphorDependencies.cmake. They stay
+# archives (noextract): build() gives $srcdir to CMake as
+# PHOSPHOR_DEPS_ARCHIVES, which checks each hash and unpacks it, so the build
+# never reaches the network. This file names none of them: before a build,
+# tools/recipe-pins.py of this repository replaces each "pinned-archives"
+# marker line with one entry for each archive, from the pin files of the source
+# tree that is built.
+source=(
+    "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+    # pinned-archives: pkgbuild-source
+)
+noextract=(
+    # pinned-archives: pkgbuild-noextract
+)
+# The first entry is 'SKIP': the release tarball has no hash before the first
+# release.
+sha256sums=(
+    'SKIP'
+    # pinned-archives: pkgbuild-sha256sums
+)
+
+build() {
+    cmake -B build -S "Lanthorn-$pkgver" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DPHOSPHOR_DEPS_ARCHIVES="$srcdir" \
+        -Wno-dev
+    cmake --build build
+}
+
+package() {
+    # Also installs LanthornCore, the private copy of the Phosphor libraries
+    # and their layer-shell plugin in /usr/lib/phosphor-works/lanthorn, and the
+    # notices of compiled-in third-party code and fonts in
+    # /usr/share/licenses/lanthorn.
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "Lanthorn-$pkgver/LICENSES/GPL-3.0-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "Lanthorn-$pkgver/LICENSES/LGPL-2.1-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"
+    install -Dm644 "Lanthorn-$pkgver/LICENSES/CC0-1.0.txt" "$pkgdir/usr/share/licenses/$pkgname/CC0-1.0.txt"
+}

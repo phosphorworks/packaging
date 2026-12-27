@@ -2,16 +2,16 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Lambent, Phosphor and Mullion have no release yet (workspace#64,
-# workspace#112, workspace#63). Their recipes are in lambent/, phosphor/ and
-# mullion/ of this repository. This workflow builds each recipe
-# from the default branch of its app, installs the package in a clean container
-# of its distribution and starts the program once. It also builds the Nix
-# package of each app's flake, which runs the test suite of the app in the
-# sandbox. Every package is a workflow artifact. Nothing goes to a release, a
-# package repository or a third-party host: no job has a write permission or a
-# secret, other than the read-only Actions token that the Nix job gives to Nix
-# for GitHub downloads.
+# Lambent, Phosphor, Mullion and Lanthorn have no release yet (workspace#64,
+# workspace#112, workspace#63, workspace#184). Their recipes are in lambent/,
+# phosphor/, mullion/ and lanthorn/ of this repository. This workflow builds
+# each recipe from the default branch of its app, installs the package in a
+# clean container of its distribution and starts the program once. It also
+# builds the Nix package of each app's flake, which runs the test suite of the
+# app in the sandbox. Every package is a workflow artifact. Nothing goes to a
+# release, a package repository or a third-party host: no job has a write
+# permission or a secret, other than the read-only Actions token that the Nix
+# job gives to Nix for GitHub downloads.
 #
 # Each job checks out the app and copies the recipes of the app to packaging/
 # in that tree, as plasmazones-release.yml does for PlasmaZones. The recipes
@@ -28,6 +28,7 @@ on:
       - lambent/**
       - phosphor/**
       - mullion/**
+      - lanthorn/**
       - tools/recipe-pins.py
   push:
     branches: [main]
@@ -36,6 +37,7 @@ on:
       - lambent/**
       - phosphor/**
       - mullion/**
+      - lanthorn/**
       - tools/recipe-pins.py
   # The apps move their pins on their default branch. A weekly build shows a
   # recipe that no longer matches the app.
@@ -64,6 +66,8 @@ jobs:
       phosphor_version: ${{ steps.pick.outputs.phosphor_version }}
       mullion_ref: ${{ steps.pick.outputs.mullion_ref }}
       mullion_version: ${{ steps.pick.outputs.mullion_version }}
+      lanthorn_ref: ${{ steps.pick.outputs.lanthorn_ref }}
+      lanthorn_version: ${{ steps.pick.outputs.lanthorn_version }}
     steps:
       - name: Pick the commit and the version of each app
         id: pick
@@ -71,7 +75,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          for app in Lambent Phosphor Mullion; do
+          for app in Lambent Phosphor Mullion Lanthorn; do
               url="https://github.com/phosphorworks/$app"
               ref=HEAD
               if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
@@ -109,6 +113,9 @@ jobs:
           - app: mullion
             repo: Mullion
             pins: cmake/MullionDependencies.cmake
+          - app: lanthorn
+            repo: Lanthorn
+            pins: cmake/LanthornDependencies.cmake
     container:
       image: debian:testing
     env:
@@ -198,6 +205,8 @@ jobs:
             repo: Phosphor
           - app: mullion
             repo: Mullion
+          - app: lanthorn
+            repo: Lanthorn
     container:
       image: fedora:44
     env:
@@ -285,6 +294,8 @@ jobs:
             repo: Phosphor
           - app: mullion
             repo: Mullion
+          - app: lanthorn
+            repo: Lanthorn
     container:
       image: archlinux:latest
     env:
@@ -373,6 +384,8 @@ jobs:
             repo: Phosphor
           - app: mullion
             repo: Mullion
+          - app: lanthorn
+            repo: Lanthorn
     env:
       REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
     steps:

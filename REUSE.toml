@@ -20,6 +20,7 @@ path = [
     "afterglow/debian/changelog", "afterglow/debian/copyright", "afterglow/debian/source/format",
     "phosphor/debian/changelog", "phosphor/debian/copyright", "phosphor/debian/source/format",
     "mullion/debian/changelog", "mullion/debian/copyright", "mullion/debian/source/format",
+    "lanthorn/debian/changelog", "lanthorn/debian/copyright", "lanthorn/debian/source/format",
 ]
 SPDX-FileCopyrightText = "2026 Phosphor Works Team"
 SPDX-License-Identifier = "GPL-3.0-or-later"
