@@ -53,6 +53,7 @@ optdepends=(
     'vulkan-driver: the Vulkan driver for the GPU, which plasmazonesd needs to draw'
     'plasma-activities: activity-based layouts'
     'hwdata: readable GPU names in the rendering device picker'
+    'mullion: standalone layout and scrolling template editor'
 )
 provides=('plasmazones')
 conflicts=('plasmazones' 'plasmazones-git')

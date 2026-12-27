@@ -61,6 +61,7 @@ Depends:
 Recommends:
  mesa-vulkan-drivers | vulkan-icd,
  xwayland,
+ mullion,
 Description: Wayland compositor with a Vulkan QRhi renderer
  Phosphor is the Wayland compositor of the phosphor-works suite. It pairs a
  Qt-free data-oriented core with a Vulkan QRhi renderer and native DRM/KMS and

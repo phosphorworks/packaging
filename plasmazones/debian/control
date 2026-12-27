@@ -100,6 +100,7 @@ Depends:
 Recommends:
  systemd,
  mesa-vulkan-drivers | vulkan-icd,
+ mullion,
 Suggests:
  plasma-activities-bin | plasma-activities,
  pci.ids,

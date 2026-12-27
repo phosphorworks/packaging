@@ -38,6 +38,7 @@ depends=(
 optdepends=(
     'vulkan-driver: the Vulkan driver for the GPU, which phosphor needs to draw'
     'xorg-xwayland: rootless X11 client support'
+    'mullion: standalone layout and scrolling template editor'
 )
 makedepends=(
     'cmake'

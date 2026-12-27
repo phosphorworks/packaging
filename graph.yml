@@ -109,3 +109,10 @@ packages:
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
     build:
       workflow: app-packages.yml
+  mullion:
+    repo: Mullion
+    pins: cmake/MullionDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
+    build:
+      workflow: app-packages.yml

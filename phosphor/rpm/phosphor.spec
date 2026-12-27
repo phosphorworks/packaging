@@ -84,6 +84,7 @@ Requires:       kf6-kirigami >= 6.26.0
 Requires:       vulkan-loader
 Recommends:     mesa-vulkan-drivers
 Recommends:     xorg-x11-server-Xwayland
+Recommends:     mullion
 
 %description
 Phosphor is the Wayland compositor of the phosphor-works suite. It pairs a

@@ -253,12 +253,14 @@ class RecipesTest(unittest.TestCase):
                 archive('libjpeg-turbo'), archive('libwebp'), archive('lcms2')]
 
     def test_every_recipe(self):
-        recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow', 'phosphor')])
+        recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow', 'phosphor',
+                                                          'mullion')])
         names = {str(p.relative_to(REPO)) for p in recipes}
         self.assertEqual(names, {'plasmazones/arch/PKGBUILD', 'plasmazones/rpm/plasmazones.spec',
                                  'lambent/arch/PKGBUILD', 'lambent/rpm/lambent.spec',
                                  'afterglow/arch/PKGBUILD', 'afterglow/rpm/afterglow.spec',
-                                 'phosphor/arch/PKGBUILD', 'phosphor/rpm/phosphor.spec'})
+                                 'phosphor/arch/PKGBUILD', 'phosphor/rpm/phosphor.spec',
+                                 'mullion/arch/PKGBUILD', 'mullion/rpm/mullion.spec'})
         for path in recipes:
             text = rp.render(path.read_text(), self.ARCHIVES, str(path))
             self.assertFalse([line for line in text.splitlines() if rp.MARKER.match(line)], path)
