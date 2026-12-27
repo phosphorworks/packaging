@@ -254,13 +254,14 @@ class RecipesTest(unittest.TestCase):
 
     def test_every_recipe(self):
         recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow', 'phosphor',
-                                                          'mullion')])
+                                                          'mullion', 'lanthorn')])
         names = {str(p.relative_to(REPO)) for p in recipes}
         self.assertEqual(names, {'plasmazones/arch/PKGBUILD', 'plasmazones/rpm/plasmazones.spec',
                                  'lambent/arch/PKGBUILD', 'lambent/rpm/lambent.spec',
                                  'afterglow/arch/PKGBUILD', 'afterglow/rpm/afterglow.spec',
                                  'phosphor/arch/PKGBUILD', 'phosphor/rpm/phosphor.spec',
-                                 'mullion/arch/PKGBUILD', 'mullion/rpm/mullion.spec'})
+                                 'mullion/arch/PKGBUILD', 'mullion/rpm/mullion.spec',
+                                 'lanthorn/arch/PKGBUILD', 'lanthorn/rpm/lanthorn.spec'})
         for path in recipes:
             text = rp.render(path.read_text(), self.ARCHIVES, str(path))
             self.assertFalse([line for line in text.splitlines() if rp.MARKER.match(line)], path)

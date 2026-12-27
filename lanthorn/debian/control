@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian recipe of Lanthorn. Lanthorn has no release yet:
+# .github/workflows/app-packages.yml of the packaging repository builds it on
+# Debian testing and publishes nothing.
+#
+# Requires Qt 6.11.
+Source: lanthorn
+Section: x11
+Priority: optional
+Maintainer: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.25),
+ ninja-build,
+ pkgconf,
+ extra-cmake-modules (>= 6.26.0),
+ qt6-base-dev (>= 6.11.0),
+ qt6-base-private-dev,
+ qt6-declarative-dev,
+ qt6-shadertools-dev,
+ qt6-svg-dev,
+ qt6-wayland-dev (>= 6.11.0),
+ qt6-wayland-private-dev (>= 6.11.0),
+ libwayland-dev (>= 1.22),
+ wayland-protocols (>= 1.37),
+ libxkbcommon-dev,
+ libvulkan-dev,
+# phosphor-packages unpacks package archives with libarchive.
+ libarchive-dev (>= 3.6),
+# Native PipeWire audio capture for phosphor-audio, compiled in-tree with
+# phosphor-libs.
+ libpipewire-0.3-dev (>= 1.0.0),
+Standards-Version: 4.7.0
+Homepage: https://github.com/phosphorworks/Lanthorn
+Vcs-Git: https://github.com/phosphorworks/Lanthorn.git
+Vcs-Browser: https://github.com/phosphorworks/Lanthorn
+Rules-Requires-Root: no
+
+Package: lanthorn
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-effects,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-window,
+ qt6-svg-plugins,
+ qt6-wayland (>= 6.11.0),
+ hicolor-icon-theme,
+Suggests:
+ greetd,
+ phosphor,
+Description: moddable Wayland greeter for greetd and Phosphor
+ Lanthorn is a Wayland login greeter for greetd and the Phosphor compositor.
+ It authenticates users through greetd and launches Wayland and X11 sessions.
+ .
+ Lanthorn supports system-installed widgets, themes, layouts, and shader packs
+ using the Phosphor Works appearance format. A built-in fallback layout keeps
+ login available when a mod fails to load.
