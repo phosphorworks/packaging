@@ -83,7 +83,7 @@ jobs:
               fi
               sha="$(git ls-remote "$url" "$ref" | awk 'NR == 1 { print $1 }')"
               [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit for $ref of $app"; exit 1; }
-              version="$(curl -fsSL "https://raw.githubusercontent.com/phosphorworks/$app/$sha/CMakeLists.txt" \
+              version="$(curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/phosphorworks/$app/$sha/CMakeLists.txt" \
                   | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n 1)"
               [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in $app at $sha"; exit 1; }
               key="${app,,}"
