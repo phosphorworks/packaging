@@ -111,7 +111,7 @@ Description: Window snapping, tiling and scrolling for KDE Plasma
  scrolling arranges them as columns on an endless strip.
  .
  Features include:
-  - Drag windows into named zones, with a visual layout editor
+  - Drag windows into named zones, with custom layouts in Mullion
   - Automatic tiling with a library of bundled Luau algorithms
   - Scrolling columns with width presets, tabs, and strip templates
   - A mode per monitor, virtual desktop, and activity

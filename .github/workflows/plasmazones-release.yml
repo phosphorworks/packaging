@@ -1606,9 +1606,15 @@ jobs:
               'kcolorscheme'
               'kwin>=6.7.0'
               'libpipewire'
+              'vulkan-icd-loader'
           )
           makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'ninja')
-          optdepends=('plasma-activities: activity-based layouts')
+          optdepends=(
+              'vulkan-driver: the Vulkan driver for the GPU, which plasmazonesd needs to draw'
+              'plasma-activities: activity-based layouts'
+              'hwdata: readable GPU names in the rendering device picker'
+              'mullion: standalone layout and scrolling template editor'
+          )
           source=()
           sha256sums=()
           install=plasmazones.install

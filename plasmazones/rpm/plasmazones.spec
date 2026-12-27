@@ -27,8 +27,9 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 # jsoncons headers, which are compiled into the shipped objects (see the bundled()
 # provides below). jsoncons is BSL-1.0, apart from the grisu3 float printer it
 # carries (MIT, Florian Loitsch), which the MIT above also names. CC0-1.0 covers
-# the two AppStream metainfo files installed under %%{_datadir}/metainfo, which carry it in their own SPDX headers: the usual license
-# for distro metadata, so downstreams can redistribute and translate it freely.
+# the AppStream metainfo files installed under %%{_datadir}/metainfo. Each file
+# declares CC0-1.0 in its SPDX header so downstreams can redistribute and
+# translate metadata freely.
 #
 # BSD-3-Clause covers the Hyprland vibrancy block in the surface packs'
 # shared/surface_color.glsl, which is installed as source and declares
@@ -312,7 +313,7 @@ you drew, tiling places them automatically with a scripted algorithm,
 and scrolling arranges them as columns on an endless strip.
 
 Features:
-- Drag windows into named zones, with a visual layout editor
+- Drag windows into named zones, with custom layouts in Mullion
 - Automatic tiling with a library of bundled Luau algorithms
 - Scrolling columns with width presets, tabs, and strip templates
 - A mode per monitor, virtual desktop, and activity
@@ -440,8 +441,9 @@ echo ""
 %license %{_datadir}/licenses/%{name}/
 %doc README.md
 
-# Executables — globbed by the plasmazones prefix (plasmazonesd plus
-# plasmazones-editor / -report / -settings).
+# Executables with the plasmazones prefix (plasmazonesd, plasmazonesctl,
+# plasmazones-report, and plasmazones-settings). Trees on 3.6 and 3.7 also ship
+# plasmazones-editor.
 # plasmazones-shader-render shares the prefix but never reaches the
 # buildroot: it needs PLASMAZONES_BUILD_TOOLS=ON plus PLASMAZONES_INSTALL_SHADER_RENDER_TOOL=ON
 # and both default to OFF.
