@@ -336,7 +336,7 @@ jobs:
 
       - name: Restore compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -355,7 +355,7 @@ jobs:
       - name: Save compiler cache
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -457,7 +457,7 @@ jobs:
 
       - name: Restore compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -477,7 +477,7 @@ jobs:
       - name: Save compiler cache
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -621,7 +621,7 @@ jobs:
 
       - name: Restore compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -641,7 +641,7 @@ jobs:
       - name: Save compiler cache
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -737,7 +737,7 @@ jobs:
 
       - name: Restore compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -765,7 +765,7 @@ jobs:
       - name: Save compiler cache
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -808,7 +808,7 @@ jobs:
           ref: ${{ needs.version.outputs.ref }}
 
       - name: Install Nix
-        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c  # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 

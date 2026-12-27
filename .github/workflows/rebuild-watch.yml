@@ -223,7 +223,7 @@ jobs:
         run: printf '%s\n' "$GRAPH" > graph.json
 
       - name: Restore what the previous run saw
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: state.json
           key: rebuild-watch-state-${{ github.run_id }}
@@ -262,7 +262,7 @@ jobs:
 
       - name: Save what this run saw
         if: env.ACT == 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: state.json
           key: rebuild-watch-state-${{ github.run_id }}
