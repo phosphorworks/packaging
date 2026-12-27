@@ -584,7 +584,7 @@ jobs:
       # Housekeeping only, so none of the cache steps can fail a release.
       - name: Restore the compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -641,7 +641,7 @@ jobs:
       - name: Save the compiler cache
         if: ${{ !cancelled() && steps.ccache-trim.outputs.save == 'true' && startsWith(github.ref, 'refs/heads/') }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -872,7 +872,7 @@ jobs:
       # See build-deb for the compiler cache.
       - name: Restore the compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -918,7 +918,7 @@ jobs:
       - name: Save the compiler cache
         if: ${{ !cancelled() && steps.ccache-trim.outputs.save == 'true' && startsWith(github.ref, 'refs/heads/') }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1168,7 +1168,7 @@ jobs:
       # See build-deb for the compiler cache.
       - name: Restore the compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1214,7 +1214,7 @@ jobs:
       - name: Save the compiler cache
         if: ${{ !cancelled() && steps.ccache-trim.outputs.save == 'true' && startsWith(github.ref, 'refs/heads/') }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1335,7 +1335,7 @@ jobs:
       # See build-deb for the compiler cache.
       - name: Restore the compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1373,7 +1373,7 @@ jobs:
       - name: Save the compiler cache
         if: ${{ !cancelled() && steps.ccache-trim.outputs.save == 'true' && startsWith(github.ref, 'refs/heads/') }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1660,7 +1660,7 @@ jobs:
       # See build-deb for the compiler cache.
       - name: Restore the compiler cache
         continue-on-error: true
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1705,7 +1705,7 @@ jobs:
       - name: Save the compiler cache
         if: ${{ !cancelled() && steps.ccache-trim.outputs.save == 'true' && startsWith(github.ref, 'refs/heads/') }}
         continue-on-error: true
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -1776,7 +1776,7 @@ jobs:
 
       - name: Install Nix
         # SHA-pinned to match cpp-ci.yml of the workspace. Bump them together when verifying a new release.
-        uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c  # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
