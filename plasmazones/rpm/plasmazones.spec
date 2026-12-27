@@ -245,6 +245,9 @@ Recommends:     mesa-vulkan-drivers
 # readable GPU names in the rendering device picker
 # (/usr/share/hwdata/pci.ids); the picker degrades to vendor labels without it.
 Recommends:     hwdata
+# Standalone layout and scrolling template editor. Soft dependency until
+# mullion is published in the distro repositories.
+Recommends:     mullion
 
 # The KDE Frameworks floor of the build. Each KDE Frameworks release adds API,
 # and its libraries have no symbol versions. Thus the soname requirements also

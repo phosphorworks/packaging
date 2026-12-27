@@ -31,9 +31,10 @@ The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch 
 and its `release-dispatch.yml` sends each `v*` tag here. The first release published from here is v3.5.5-r5. 3.5.5 and
 its revisions up to r4 were published by the `release.yml` inside each tag.
 
-Lambent and Phosphor have no release yet. Their recipes are in `lambent/` and `phosphor/`, and `app-packages.yml` builds
-them and publishes nothing (workspace#64, workspace#112). Afterglow's recipes and release pipeline (`afterglow/`,
-`afterglow-release.yml`) support full dry runs (`build_only`, `warm_cache`, and pull requests) before its first tag.
+Lambent, Phosphor and Mullion have no release yet. Their recipes are in `lambent/`, `phosphor/` and `mullion/`, and
+`app-packages.yml` builds them and publishes nothing (workspace#64, workspace#112, workspace#63). Afterglow's recipes
+and release pipeline (`afterglow/`, `afterglow-release.yml`) support full dry runs (`build_only`, `warm_cache`, and
+pull requests) before its first tag.
 
 The recipes of this repository describe the install layout of PlasmaZones' default branch and of its release branch
 `v3.6`. A 3.5.x tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses
@@ -49,7 +50,7 @@ repository is the only one that publishes it.
 | --- | --- |
 | `plasmazones/` | PlasmaZones recipes (`arch/`, `debian/`, `rpm/`, `obs/`, `local-install/`), changelog generator and 3.5.x retarget script |
 | `afterglow/` | Afterglow recipes (`arch/`, `debian/`, `rpm/`, `obs/`), changelog generator and `smoke-test.sh` |
-| `lambent/`, `phosphor/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app |
+| `lambent/`, `phosphor/`, `mullion/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app |
 | `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
 | `graph.yml` | Packages, channels, and KWin and Qt triggers for the rebuild watch |
 | `images/` | Container definitions (`arch/`, `fedora/`) for CI images |
@@ -89,10 +90,10 @@ Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging 
 `afterglow/`, or a `workflow_dispatch` with `build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and
 publishes nothing.
 
-`app-packages.yml` builds the recipes of Lambent and Phosphor on Debian testing, Fedora 44 and Arch, from each app's
-default branch or from the branch of the same name in a change set. It installs each package in a clean container and
-runs `smoke-test.sh`, and it builds the Nix package of each flake, which runs the tests. It publishes nothing: each
-package is a workflow artifact.
+`app-packages.yml` builds the recipes of Lambent, Phosphor and Mullion on Debian testing, Fedora 44 and Arch. Each job
+builds from the app's default branch, or from the matching branch in a change set. It installs each package in a clean
+container and runs `smoke-test.sh`, and it builds the Nix package of each flake, which runs the tests. It publishes
+nothing: each package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
 `rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe

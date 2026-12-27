@@ -52,7 +52,8 @@ class PlanTest(unittest.TestCase):
         current['arch']['kwin'] = '6.7.5'
         result = self.run_plan(current)
         self.assertEqual(actions(result),
-                         {'plasmazones': 'rebuild', 'lambent': 'none', 'afterglow': 'none', 'phosphor': 'none'})
+                         {'plasmazones': 'rebuild', 'lambent': 'none', 'afterglow': 'none', 'phosphor': 'none',
+                          'mullion': 'none'})
         self.assertEqual(result['packages']['plasmazones']['moved'],
                          [{'channel': 'arch', 'trigger': 'kwin', 'built': KWIN, 'current': '6.7.5'}])
 
@@ -60,7 +61,8 @@ class PlanTest(unittest.TestCase):
         current = everywhere()
         current['fedora-45']['qt'] = '6.11.0'
         self.assertEqual(actions(self.run_plan(current)),
-                         {'plasmazones': 'rebuild', 'lambent': 'build', 'afterglow': 'build', 'phosphor': 'build'})
+                         {'plasmazones': 'rebuild', 'lambent': 'build', 'afterglow': 'build', 'phosphor': 'build',
+                          'mullion': 'build'})
 
     def test_qt_patch_release_is_no_rebuild(self):
         current = everywhere(qt='6.10.2')
