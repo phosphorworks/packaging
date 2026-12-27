@@ -34,11 +34,10 @@ Files: cmake/PlasmaZonesDependencies.cmake
 Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
 
-# AppStream metadata. Both files declare CC0-1.0 in their own headers, which is
-# the usual license for distro metadata so downstreams can redistribute and
-# translate it freely.
-Files: editor/data/org.phosphor_works.PlasmaZones.Editor.metainfo.xml
-       settings/data/org.phosphor_works.Facet.metainfo.xml
+# AppStream metadata. The glob covers settings/data/org.phosphor_works.Facet.metainfo.xml
+# and the retired editor metainfo file on 3.6 and 3.7 trees. Each file declares CC0-1.0
+# in its SPDX header so downstreams can redistribute and translate metadata freely.
+Files: */data/org.phosphor_works.*.metainfo.xml
 Copyright: 2026 Phosphor Works Team
 License: CC0-1.0
 
