@@ -675,8 +675,9 @@ jobs:
       # A tag from before the move carries its own recipes, which have no smoke
       # test. On 4.0 and later, plasmazones requires facet and
       # phosphor-placement-settings. Until facet ships in Debian repositories,
-      # check all other dependencies first and install without facet resolution
-      # so the smoke test checks binaries, plasmazones.so, and package metadata.
+      # install and check all other dependencies first and install without facet
+      # resolution so the smoke test checks binaries, plasmazones.so, and
+      # package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
@@ -697,11 +698,54 @@ jobs:
                       printf '%s\n' "$sim_out" >&2
                       exit 1
                   fi
-                  bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$' <<<"$unmet" || true)"
-                  if [[ -n "$bad" ]]; then
-                      echo "::error::plasmazones .deb has unsatisfied non-facet dependencies: $bad" >&2
-                      printf '%s\n' "$sim_out" >&2
-                      exit 1
+                  non_facet=()
+                  while IFS= read -r dep; do
+                      [[ -n "$dep" ]] || continue
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$ ]]; then
+                          continue
+                      fi
+                      non_facet+=("$dep")
+                  done < <(awk '
+                      in_or {
+                          line = $0
+                          sub(/^[[:space:]]+/, "", line)
+                          cont = (line ~ /[[:space:]]or$/)
+                          if (!picked && line !~ /but it is not installable([[:space:]]+or)?$/) {
+                              sub(/[[:space:]].*$/, "", line)
+                              print line
+                              picked = 1
+                          }
+                          in_or = cont
+                          next
+                      }
+                      /(Pre)?Depends:/ {
+                          line = $0
+                          sub(/^.*(Pre)?Depends:[[:space:]]*/, "", line)
+                          cont = (line ~ /[[:space:]]or$/)
+                          picked = 0
+                          if (line !~ /but it is not installable([[:space:]]+or)?$/) {
+                              sub(/[[:space:]].*$/, "", line)
+                              print line
+                              picked = 1
+                          }
+                          in_or = cont
+                      }
+                  ' <<<"$sim_out")
+                  if (( ${#non_facet[@]} > 0 )); then
+                      apt-get install -y --no-install-recommends "${non_facet[@]}"
+                  fi
+                  set +e
+                  retest_out="$(LC_ALL=C apt-get install --simulate --no-install-recommends ./dist/plasmazones_*.deb 2>&1)"
+                  retest_rc=$?
+                  set -e
+                  if (( retest_rc != 0 )); then
+                      remaining="$(awk '/(Pre)?Depends:/ { sub(/^.*(Pre)?Depends:[[:space:]]*/, ""); print $1 }' <<<"$retest_out")"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$' <<<"$remaining" || true)"
+                      if [[ -z "$remaining" || -n "$bad" ]]; then
+                          echo "::error::plasmazones .deb has unsatisfied non-facet dependencies" >&2
+                          printf '%s\n' "$retest_out" >&2
+                          exit 1
+                      fi
                   fi
               fi
               dpkg --install --force-depends ./dist/plasmazones_*.deb
@@ -977,7 +1021,7 @@ jobs:
           else
               echo "::notice::facet is not yet published in Fedora repositories. Verifying non-facet dependencies before smoke testing."
               set +e
-              test_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+              test_out="$(LC_ALL=C rpm -Uvh --test --nosignature "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
               test_rc=$?
               set -e
               if (( test_rc != 0 )); then
@@ -1000,7 +1044,7 @@ jobs:
                       dnf install -y "${non_facet[@]}"
                   fi
                   set +e
-                  retest_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+                  retest_out="$(LC_ALL=C rpm -Uvh --test --nosignature "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
                   retest_rc=$?
                   set -e
                   if (( retest_rc != 0 )); then
@@ -1013,7 +1057,7 @@ jobs:
                       fi
                   fi
               fi
-              rpm -Uvh --nodeps "./dist/plasmazones-$VERSION"-*.rpm
+              rpm -Uvh --nodeps --nosignature "./dist/plasmazones-$VERSION"-*.rpm
           fi
           bash packaging/smoke-test.sh
 
@@ -1330,7 +1374,7 @@ jobs:
           else
               echo "::notice::facet is not yet published in openSUSE repositories. Verifying non-facet dependencies before smoke testing."
               set +e
-              test_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+              test_out="$(LC_ALL=C rpm -Uvh --test --nosignature "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
               test_rc=$?
               set -e
               if (( test_rc != 0 )); then
@@ -1353,7 +1397,7 @@ jobs:
                       zypper -n install --allow-downgrade --capability "${non_facet[@]}"
                   fi
                   set +e
-                  retest_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+                  retest_out="$(LC_ALL=C rpm -Uvh --test --nosignature "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
                   retest_rc=$?
                   set -e
                   if (( retest_rc != 0 )); then
@@ -1366,7 +1410,7 @@ jobs:
                       fi
                   fi
               fi
-              rpm -Uvh --nodeps "./dist/plasmazones-$VERSION"-*.rpm
+              rpm -Uvh --nodeps --nosignature "./dist/plasmazones-$VERSION"-*.rpm
           fi
           bash packaging/smoke-test.sh
 
