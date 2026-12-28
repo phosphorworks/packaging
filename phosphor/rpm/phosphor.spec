@@ -77,6 +77,8 @@ BuildRequires:  systemd-rpm-macros
 
 # rpm finds the shared libraries from the sonames. The QML modules and
 # libvulkan.so.1 (loaded via dlopen) are not linked directly by the binaries.
+Requires:       facet
+Requires:       phosphor-placement-settings
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
@@ -85,6 +87,37 @@ Requires:       vulkan-loader
 Recommends:     mesa-vulkan-drivers
 Recommends:     xorg-x11-server-Xwayland
 Recommends:     mullion
+
+# Spec-local dependency generator: reads the installed ABI manifest at
+# %%{_datadir}/phosphor-works/phosphor/facet-abi.txt and emits exact
+# `facet-abi(<kebab-repo>) = <digest>` Requires so phosphor installs only
+# alongside a Facet and phosphor-placement-settings build matching the header
+# digests that AbiStamp verifies at run time.
+%global _local_file_attrs facetabi
+%global __facetabi_path ^%{_datadir}/phosphor-works/phosphor/facet-abi\.txt$
+%define __facetabi_requires /bin/sh -c '\
+    while read -r file; do\
+        emitted=0\
+        while read -r repo ver digest extra || [ -n "$repo" ]; do\
+            [ -n "$repo" ] || continue\
+            norm=$(printf "%%s" "$repo" | sed -E "s/([a-z0-9])([A-Z])/\\1-\\2/g; s/([A-Z]+)([A-Z][a-z])/\\1-\\2/g" | tr "[:upper:]" "[:lower:]")\
+            if [ -n "$extra" ]; then\
+                echo "facetabi: malformed line in $file: $repo $ver $digest $extra" >&2\
+                echo "!bad-facet-abi-$norm"\
+                continue\
+            fi\
+            case "$digest" in\
+                [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;\
+                *) echo "facetabi: bad digest in $file: $repo $ver $digest" >&2; echo "!bad-facet-abi-$norm"; continue ;;\
+            esac\
+            echo "facet-abi($norm) = $digest"\
+            emitted=1\
+        done < "$file"\
+        if [ "$emitted" -eq 0 ]; then\
+            echo "facetabi: no capability emitted from $file" >&2\
+            echo "!empty-facet-abi"\
+        fi\
+    done'
 
 %description
 Phosphor is the Wayland compositor of the phosphor-works suite. It pairs a
@@ -106,6 +139,22 @@ placement, and shader effects.
 
 %install
 %cmake_install
+# placement.so ships from Facet (phosphor-placement-settings), and
+# phosphor-components_*.qm ships from Facet (which phosphor requires).
+rm -f %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
+rmdir --ignore-fail-on-non-empty %{buildroot}%{_datadir}/phosphor-works/translations 2>/dev/null || :
+
+so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/phosphor.so
+test -f "$so" || { echo "missing: $so" >&2; exit 1; }
+dyn=$(readelf -d "$so")
+printf '%%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/phosphor\]' >/dev/null ||
+    { echo "wrong run path: $so" >&2; exit 1; }
+test -s %{buildroot}%{_datadir}/phosphor-works/placement-hosts/phosphor.json ||
+    { echo "missing: %{_datadir}/phosphor-works/placement-hosts/phosphor.json" >&2; exit 1; }
+test -s %{buildroot}%{_datadir}/phosphor-works/phosphor/facet-abi.txt ||
+    { echo "missing: %{_datadir}/phosphor-works/phosphor/facet-abi.txt" >&2; exit 1; }
+
 install -Dm644 %{_vpath_builddir}/_phosphor_deps/phosphor-libs-*/COPYING.LESSER \
     %{buildroot}%{_datadir}/licenses/%{name}/COPYING.LESSER
 
@@ -129,9 +178,18 @@ install -Dm644 %{_vpath_builddir}/_phosphor_deps/phosphor-libs-*/COPYING.LESSER 
 %{_libdir}/phosphor-works/%{name}/
 %dir %{_libdir}/qt6/plugins/phosphor-works
 %dir %{_libdir}/qt6/plugins/phosphor-works/control
-%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
 %{_libdir}/qt6/plugins/phosphor-works/control/phosphor.so
-%{_datadir}/phosphor-works/
+%dir %{_datadir}/phosphor-works
+%{_datadir}/phosphor-works/algorithms/
+%{_datadir}/phosphor-works/curves/
+%{_datadir}/phosphor-works/layouts/
+%dir %{_datadir}/phosphor-works/phosphor
+%{_datadir}/phosphor-works/phosphor/facet-abi.txt
+%{_datadir}/phosphor-works/phosphor/pluau.d.luau
+%dir %{_datadir}/phosphor-works/placement-hosts
+%{_datadir}/phosphor-works/placement-hosts/phosphor.json
+%{_datadir}/phosphor-works/scrolling-templates/
+%{_datadir}/phosphor-works/shaders/
 %{_datadir}/icons/Phosphor/
 %{_datadir}/icons/Phosphor-Light/
 %{_datadir}/wayland-sessions/phosphor.desktop

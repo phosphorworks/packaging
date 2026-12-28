@@ -130,11 +130,13 @@ PyYAML).
   `tools/check-kf6-floor.sh` (the PlasmaZones jobs skip a 3.5.x tree). The script fails when a package links such a
   library and has no floor for it.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
-- The settings app of PlasmaZones loads two control modules from `<Qt plugin dir>/phosphor-works/control/`, and
-  reads its translations in `share/phosphor-works/plasmazones/translations/` and the host file
-  `share/phosphor-works/placement-hosts/plasmazones.json`. A missing file shows as a missing page, not as an error.
-  Thus each recipe that builds PlasmaZones fails when one of them is missing, or when a module has another run path
-  than `$ORIGIN/../../../../phosphor-works/plasmazones`. The 3.6 line builds no control modules, so a recipe checks
-  them only in a tree that has `settings/modules/plasmazones/CMakeLists.txt`, and says so when it skips them. The RPM
-  spec also lists them only in such a tree. The CI build of Arch and the release tarball run the check of
-  `arch/PKGBUILD`, and `PKGBUILD.bin` copies the checked tarball.
+- PlasmaZones 4.0 and Phosphor delegate the settings window to `facet` and `placement.so` to
+  `phosphor-placement-settings`. Both recipes drop `placement.so` and `phosphor-components_*.qm` after install and keep
+  their own control module (`plasmazones.so` or `phosphor.so`) and `facet-abi.txt`. Both packages require `facet`,
+  `phosphor-placement-settings`, and every `facet-abi` capability read from `share/phosphor-works/<app>/facet-abi.txt`.
+  Each recipe fails when its control module, its `$ORIGIN/../../../../phosphor-works/<app>` run path, its translations
+  (where shipped), its host file, or its ABI manifest is missing. PlasmaZones recipes gate 4.0 behavior on the absence
+  of `settings/src/main.cpp`, so 3.6 and 3.7 trees keep their bundled settings app, `placement.so`, metadata, and
+  catalogs. The 3.6 line builds no control modules, so recipes check them only when
+  `settings/modules/plasmazones/CMakeLists.txt` exists. The CI Arch build and release tarball run
+  `_check_settings_modules` from `arch/PKGBUILD`, and `PKGBUILD.bin` copies the checked tarball.

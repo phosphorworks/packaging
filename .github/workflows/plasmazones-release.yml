@@ -673,13 +673,39 @@ jobs:
           retention-days: 30
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test.
+      # test. On 4.0 and later, plasmazones requires facet and
+      # phosphor-placement-settings. Until facet ships in Debian repositories,
+      # check all other dependencies first and install without facet resolution
+      # so the smoke test checks binaries, plasmazones.so, and package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
         run: |
           set -euo pipefail
-          apt-get install -y --no-install-recommends ./dist/plasmazones_*.deb
+          if [[ -f settings/src/main.cpp ]] || apt-cache show facet >/dev/null 2>&1; then
+              apt-get install -y --no-install-recommends ./dist/plasmazones_*.deb
+          else
+              echo "::notice::facet is not yet published in Debian repositories. Verifying non-facet dependencies before smoke testing."
+              set +e
+              sim_out="$(LC_ALL=C apt-get install --simulate --no-install-recommends ./dist/plasmazones_*.deb 2>&1)"
+              sim_rc=$?
+              set -e
+              if (( sim_rc != 0 )); then
+                  unmet="$(awk '/(Pre)?Depends:/ { sub(/^.*(Pre)?Depends:[[:space:]]*/, ""); print $1 }' <<<"$sim_out")"
+                  if [[ -z "$unmet" ]]; then
+                      echo "::error::apt-get --simulate failed for a reason other than unpublished facet packages" >&2
+                      printf '%s\n' "$sim_out" >&2
+                      exit 1
+                  fi
+                  bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$' <<<"$unmet" || true)"
+                  if [[ -n "$bad" ]]; then
+                      echo "::error::plasmazones .deb has unsatisfied non-facet dependencies: $bad" >&2
+                      printf '%s\n' "$sim_out" >&2
+                      exit 1
+                  fi
+              fi
+              dpkg --install --force-depends ./dist/plasmazones_*.deb
+          fi
           bash packaging/smoke-test.sh
 
       # Only unstable's build is published. Both suites produce a .deb with the
@@ -934,7 +960,10 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test.
+      # test. On 4.0 and later, plasmazones requires facet and
+      # phosphor-placement-settings. Until facet ships in Fedora repositories,
+      # install and check all other dependencies first so the smoke test checks
+      # binaries, plasmazones.so, and package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
@@ -942,7 +971,50 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          dnf install -y "./dist/plasmazones-$VERSION"-*.rpm
+          facet_avail="$(dnf repoquery --quiet facet 2>/dev/null || true)"
+          if [[ -f settings/src/main.cpp || -n "$facet_avail" ]]; then
+              dnf install -y "./dist/plasmazones-$VERSION"-*.rpm
+          else
+              echo "::notice::facet is not yet published in Fedora repositories. Verifying non-facet dependencies before smoke testing."
+              set +e
+              test_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+              test_rc=$?
+              set -e
+              if (( test_rc != 0 )); then
+                  missing="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$test_out")"
+                  if [[ -z "$missing" ]]; then
+                      echo "::error::rpm --test failed for a reason other than missing dependencies" >&2
+                      printf '%s\n' "$test_out" >&2
+                      exit 1
+                  fi
+                  non_facet=()
+                  while IFS= read -r dep; do
+                      [[ -n "$dep" ]] || continue
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
+                          continue
+                      fi
+                      dep="${dep%% [<=>]*}"
+                      non_facet+=("$dep")
+                  done <<<"$missing"
+                  if (( ${#non_facet[@]} > 0 )); then
+                      dnf install -y "${non_facet[@]}"
+                  fi
+                  set +e
+                  retest_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+                  retest_rc=$?
+                  set -e
+                  if (( retest_rc != 0 )); then
+                      remaining="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$retest_out")"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
+                      if [[ -z "$remaining" || -n "$bad" ]]; then
+                          echo "::error::plasmazones RPM has unsatisfied non-facet dependencies" >&2
+                          printf '%s\n' "$retest_out" >&2
+                          exit 1
+                      fi
+                  fi
+              fi
+              rpm -Uvh --nodeps "./dist/plasmazones-$VERSION"-*.rpm
+          fi
           bash packaging/smoke-test.sh
 
       - name: Upload artifact
@@ -1242,7 +1314,10 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test.
+      # test. On 4.0 and later, plasmazones requires facet and
+      # phosphor-placement-settings. Until facet ships in openSUSE repositories,
+      # install and check all other dependencies first so the smoke test checks
+      # binaries, plasmazones.so, and package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
@@ -1250,7 +1325,49 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/plasmazones-$VERSION"-*.rpm
+          if [[ -f settings/src/main.cpp ]] || zypper -n search -x facet >/dev/null 2>&1; then
+              zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/plasmazones-$VERSION"-*.rpm
+          else
+              echo "::notice::facet is not yet published in openSUSE repositories. Verifying non-facet dependencies before smoke testing."
+              set +e
+              test_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+              test_rc=$?
+              set -e
+              if (( test_rc != 0 )); then
+                  missing="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$test_out")"
+                  if [[ -z "$missing" ]]; then
+                      echo "::error::rpm --test failed for a reason other than missing dependencies" >&2
+                      printf '%s\n' "$test_out" >&2
+                      exit 1
+                  fi
+                  non_facet=()
+                  while IFS= read -r dep; do
+                      [[ -n "$dep" ]] || continue
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
+                          continue
+                      fi
+                      dep="${dep%% [<=>]*}"
+                      non_facet+=("$dep")
+                  done <<<"$missing"
+                  if (( ${#non_facet[@]} > 0 )); then
+                      zypper -n install --allow-downgrade --capability "${non_facet[@]}"
+                  fi
+                  set +e
+                  retest_out="$(LC_ALL=C rpm -Uvh --test "./dist/plasmazones-$VERSION"-*.rpm 2>&1)"
+                  retest_rc=$?
+                  set -e
+                  if (( retest_rc != 0 )); then
+                      remaining="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$retest_out")"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
+                      if [[ -z "$remaining" || -n "$bad" ]]; then
+                          echo "::error::plasmazones RPM has unsatisfied non-facet dependencies" >&2
+                          printf '%s\n' "$retest_out" >&2
+                          exit 1
+                      fi
+                  fi
+              fi
+              rpm -Uvh --nodeps "./dist/plasmazones-$VERSION"-*.rpm
+          fi
           bash packaging/smoke-test.sh
 
       - name: Upload artifact
@@ -1419,10 +1536,14 @@ jobs:
           mkdir -p AppDir
           DESTDIR="${PWD}/AppDir" cmake --install build
           # The plasmazones-bin package copies this tarball as it is. Thus
-          # the tarball gets the check of the files of the settings app that
-          # packaging/arch/PKGBUILD runs. The recipes of a tree that carries
-          # its own (3.5.x) have no such check.
+          # the tarball strips Facet-owned files on 4.0+ and runs the check of
+          # the files of the settings module from packaging/arch/PKGBUILD. The
+          # recipes of a tree that carries its own (3.5.x) have no such check.
           if [[ "$PLASMAZONES_RECIPES" == "packaging" ]]; then
+              if [[ ! -f settings/src/main.cpp ]]; then
+                  rm -f "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+                  rm -f "$PWD/AppDir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+              fi
               check="$(sed -n '/^_check_settings_modules() {$/,/^}$/p' packaging/arch/PKGBUILD)"
               [[ -n "$check" ]] || { echo "::error::packaging/arch/PKGBUILD has no _check_settings_modules"; exit 1; }
               eval "$check"
@@ -1669,6 +1790,11 @@ jobs:
               cd "$startdir/../.."
               DESTDIR="$pkgdir" cmake --install build
 
+              if [[ ! -f "$PWD/settings/src/main.cpp" ]]; then
+                  rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+                  rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+              fi
+
               # Install pacman hooks
               install -Dm644 packaging/arch/kbuildsycoca.hook \
                   "$pkgdir/usr/share/libalpm/hooks/plasmazones-kbuildsycoca.hook"
@@ -1676,19 +1802,24 @@ jobs:
                   "$pkgdir/usr/share/libalpm/scripts/plasmazones-refresh-sycoca"
 
               _check_settings_modules "$PWD"
+              if [[ ! -f "$PWD/settings/src/main.cpp" ]]; then
+                  _append_facet_depends "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt"
+              fi
           }
           PKGBUILD_EOF
 
-          # The check of the files of the settings app, from PKGBUILD, so that
-          # this build fails where the AUR recipe fails. The recipes of a tree
-          # that carries its own (3.5.x) have no such check, and the build of
-          # such a tree checks nothing here.
+          # The check of the files of the settings module and the dynamic Facet
+          # ABI dependency helper, from PKGBUILD, so that this build fails where
+          # the AUR recipe fails and produces identical package metadata. The
+          # recipes of a tree that carries its own (3.5.x) have neither.
           if [[ "$PLASMAZONES_RECIPES" == "packaging" ]]; then
               check="$(sed -n '/^_check_settings_modules() {$/,/^}$/p' PKGBUILD)"
               [[ -n "$check" ]] || { echo "::error::PKGBUILD has no _check_settings_modules"; exit 1; }
-              printf '\n%s\n' "$check" >> PKGBUILD.ci
+              facet_deps="$(sed -n '/^_append_facet_depends() {$/,/^}$/p' PKGBUILD)"
+              [[ -n "$facet_deps" ]] || { echo "::error::PKGBUILD has no _append_facet_depends"; exit 1; }
+              printf '\n%s\n\n%s\n' "$facet_deps" "$check" >> PKGBUILD.ci
           else
-              printf '\n_check_settings_modules() { :; }\n' >> PKGBUILD.ci
+              printf '\n_append_facet_depends() { :; }\n_check_settings_modules() { :; }\n' >> PKGBUILD.ci
           fi
 
       # See build-deb for the compiler cache.
@@ -1761,13 +1892,39 @@ jobs:
           mv packaging/arch/*.pkg.tar.zst dist/
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test.
+      # test. On 4.0 and later, plasmazones requires facet and
+      # phosphor-placement-settings. Until facet ships in Arch repositories,
+      # install and check all other dependencies first so the smoke test checks
+      # binaries, plasmazones.so, and package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
         run: |
           set -euo pipefail
-          pacman -U --noconfirm dist/plasmazones-[0-9]*.pkg.tar.zst
+          if [[ -f settings/src/main.cpp ]] || pacman -Si facet >/dev/null 2>&1; then
+              pacman -U --noconfirm dist/plasmazones-[0-9]*.pkg.tar.zst
+          else
+              echo "::notice::facet is not yet published in Arch repositories. Verifying non-facet dependencies before smoke testing."
+              non_facet=()
+              while IFS= read -r dep; do
+                  [[ -n "$dep" ]] || continue
+                  if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+=[0-9a-f]{16})$ ]]; then
+                      continue
+                  fi
+                  non_facet+=("$dep")
+              done < <(tar -xOf dist/plasmazones-[0-9]*.pkg.tar.zst .PKGINFO | sed -n 's/^depend = //p')
+              if (( ${#non_facet[@]} > 0 )); then
+                  missing=()
+                  while IFS= read -r dep; do
+                      [[ -n "$dep" ]] && missing+=("$dep")
+                  done < <(pacman -T "${non_facet[@]}" || true)
+                  if (( ${#missing[@]} > 0 )); then
+                      pacman -S --noconfirm --needed "${missing[@]}"
+                  fi
+                  pacman -T "${non_facet[@]}"
+              fi
+              pacman -Udd --noconfirm dist/plasmazones-[0-9]*.pkg.tar.zst
+          fi
           bash packaging/smoke-test.sh
 
       - name: Upload artifact
@@ -2352,6 +2509,18 @@ jobs:
               exit 1
           fi
 
+          # On 4.0 and later, include facet and phosphor-placement-settings in
+          # top-level depends so the generated .SRCINFO declares them for AUR
+          # helpers. Trees on 3.6 and 3.7 carry settings/src/main.cpp and keep
+          # the base depends list unchanged.
+          if [[ ! -f "$GITHUB_WORKSPACE/settings/src/main.cpp" ]]; then
+              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'" PKGBUILD
+              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings); then
+                  echo "Error: failed to add facet and phosphor-placement-settings to PKGBUILD depends" >&2
+                  exit 1
+              fi
+          fi
+
           # Generate .SRCINFO (mount files read-only to avoid chown breaking host git).
           # Enumerate inputs explicitly rather than `cp /build/*` so a future
           # mount-path tweak fails loudly instead of producing a .SRCINFO from
@@ -2460,6 +2629,18 @@ jobs:
           if ! (source ./PKGBUILD && [[ ${#source[@]} -eq ${#sha256sums[@]} && "${sha256sums[0]}" == "$SUM" ]]); then
               echo "Error: the PKGBUILD's sha256sums array does not match its source array after the rewrite" >&2
               exit 1
+          fi
+
+          # On 4.0 and later, include facet and phosphor-placement-settings in
+          # top-level depends so the generated .SRCINFO declares them for AUR
+          # helpers. Trees on 3.6 and 3.7 carry settings/src/main.cpp and keep
+          # the base depends list unchanged.
+          if [[ ! -f "$GITHUB_WORKSPACE/settings/src/main.cpp" ]]; then
+              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'" PKGBUILD
+              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings); then
+                  echo "Error: failed to add facet and phosphor-placement-settings to PKGBUILD depends" >&2
+                  exit 1
+              fi
           fi
 
           # Generate .SRCINFO (mount files read-only to avoid chown breaking host git).

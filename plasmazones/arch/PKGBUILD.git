@@ -122,6 +122,13 @@ build() {
 package() {
     DESTDIR="$pkgdir" cmake --install build
 
+    if [[ ! -f "$pkgname/settings/src/main.cpp" ]]; then
+        # placement.so ships from Facet (phosphor-placement-settings), and
+        # phosphor-components_*.qm ships from Facet (which plasmazones requires).
+        rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+        rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+    fi
+
     # Install pacman hook to auto-refresh sycoca cache
     install -Dm644 "$srcdir/kbuildsycoca.hook" \
         "$pkgdir/usr/share/libalpm/hooks/plasmazones-kbuildsycoca.hook"
@@ -139,22 +146,61 @@ package() {
     # the Phosphor libraries and their layer-shell plugin in
     # /usr/lib/phosphor-works/plasmazones, and the notices of the code they
     # compile in, in /usr/share/licenses/plasmazones. It installs no headers or
-    # CMake packages. The two control modules of the settings app go to
-    # /usr/lib/qt6/plugins/phosphor-works/control, and find the private
-    # libraries through their run path.
+    # CMake packages. The control module goes to
+    # /usr/lib/qt6/plugins/phosphor-works/control and finds the private
+    # libraries through its run path.
 
-    _check_settings_modules
+    _check_settings_modules "$pkgname"
+    if [[ ! -f "$pkgname/settings/src/main.cpp" ]]; then
+        _append_facet_depends "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt"
+    fi
 }
 
-# The settings app loads its two control modules through its module catalog,
-# and reads its translations and the placement host file at run time. A missing
-# file shows as a missing page or an untranslated one, not as an error. Thus
-# the package fails here when one of them is missing, and when a module cannot
+# Appends facet, phosphor-placement-settings, and dynamic
+# facet-abi-<repo>=<digest> capabilities from an installed ABI manifest to
+# the package's depends array on 4.0+ trees. Kept in a helper outside
+# package() because makepkg's static lint_depends greps package() bodies and
+# evaluates depends+=() lines before build() runs.
+_append_facet_depends() {
+    local manifest=$1 repo ver digest extra norm dep emitted=0
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    for dep in facet phosphor-placement-settings; do
+        if [[ " ${depends[*]} " != *" $dep "* ]]; then
+            depends+=("$dep")
+        fi
+    done
+    while read -r repo ver digest extra || [[ -n $repo ]]; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        depends+=("facet-abi-${norm}=${digest}")
+        emitted=1
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability found in $manifest" >&2
+        return 1
+    fi
+}
+
+# The settings host loads control modules through its module catalog, and
+# reads translations and the placement host file at run time. A missing file
+# shows as a missing page or an untranslated one, not as an error. Thus the
+# package fails here when one of them is missing, and when a module cannot
 # find the private libraries. The run path counts four levels up from the
 # module, from /usr/lib/qt6/plugins/phosphor-works/control to /usr/lib.
 _check_settings_modules() {
-    local module file dyn notice
-    for module in placement plasmazones; do
+    local tree=$1 module file dyn notice modules required_files
+    if [[ -f $tree/settings/src/main.cpp ]]; then
+        modules=(placement plasmazones)
+    else
+        modules=(plasmazones)
+        [[ ! -e $pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so ]] ||
+            { echo "unexpected placement.so (owned by phosphor-placement-settings)" >&2; return 1; }
+    fi
+    for module in "${modules[@]}"; do
         file="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so"
         [[ -f $file ]] || { echo "missing: $file" >&2; return 1; }
         dyn=$(readelf -d "$file")
@@ -166,13 +212,24 @@ _check_settings_modules() {
         [[ -s $pkgdir/usr/share/licenses/plasmazones/LICENSE.$notice ]] ||
             { echo "missing: LICENSE.$notice" >&2; return 1; }
     done
-    for file in \
-        usr/lib/phosphor-works/plasmazones/libPhosphorControl.so.0 \
-        usr/share/phosphor-works/placement-hosts/plasmazones.json \
-        usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm \
-        usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
-        usr/share/phosphor-works/plasmazones/translations/facet_de.qm \
-        usr/share/phosphor-works/plasmazones/translations/plasmazones_de.qm; do
-        [[ -f $pkgdir/$file ]] || { echo "missing: /$file" >&2; return 1; }
+    required_files=(
+        usr/lib/phosphor-works/plasmazones/libPhosphorControl.so.0
+        usr/share/phosphor-works/placement-hosts/plasmazones.json
+        usr/share/phosphor-works/plasmazones/translations/plasmazones_de.qm
+    )
+    if [[ -f $tree/settings/src/main.cpp ]]; then
+        required_files+=(
+            usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm
+            usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm
+            usr/share/phosphor-works/plasmazones/translations/facet_de.qm
+        )
+    else
+        required_files+=(
+            usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm
+            usr/share/phosphor-works/plasmazones/facet-abi.txt
+        )
+    fi
+    for file in "${required_files[@]}"; do
+        [[ -s $pkgdir/$file ]] || { echo "missing: /$file" >&2; return 1; }
     done
 }

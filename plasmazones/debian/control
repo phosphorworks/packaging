@@ -80,6 +80,7 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+ ${facet:Depends},
 # KWin: minimum version, NOT an exact pin. The kwin-effect plugin's IID embeds
 # KWin's exact upstream version and KWin refuses to load an effect whose IID
 # doesn't match (even across patch bumps, e.g. 6.7.0 -> 6.7.1). An exact pin,
