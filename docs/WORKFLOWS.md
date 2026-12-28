@@ -35,6 +35,9 @@ Each job checks out PlasmaZones at the tag and copies `plasmazones/` from this r
 tree. The recipes then run with the same paths as in the source tree of the package. Next, `tools/recipe-pins.py`
 writes the archives pinned by `cmake/PlasmaZonesDependencies.cmake` and its phosphor-libs commit into the recipes.
 
+The Debian, Fedora, openSUSE and Arch jobs install the package that they built and run `plasmazones/smoke-test.sh`. A
+package that fails the test stops the release.
+
 Each tag builds and publishes with its own pins, including tags on a release branch. The AUR `PKGBUILD`, `.SRCINFO`
 and OBS spec name the archives of that tag. A tree that already holds `packaging/rpm/plasmazones.spec` keeps its own
 recipes. A dispatch from a revision tag push (`v<version>-r<N>`) is a no-op because the rebuild watch cuts that tag

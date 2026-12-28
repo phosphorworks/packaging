@@ -672,6 +672,16 @@ jobs:
             baseline/debian-unstable.qt
           retention-days: 30
 
+      # A tag from before the move carries its own recipes, which have no smoke
+      # test.
+      - name: Install and smoke-test package
+        if: env.PLASMAZONES_RECIPES == 'packaging'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get install -y --no-install-recommends ./dist/plasmazones_*.deb
+          bash packaging/smoke-test.sh
+
       # Only unstable's build is published. Both suites produce a .deb with the
       # identical name plasmazones_<version>-<rev>_amd64.deb, and a GitHub
       # release asset is keyed by its basename, so uploading both would leave
@@ -922,6 +932,18 @@ jobs:
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # A tag from before the move carries its own recipes, which have no smoke
+      # test.
+      - name: Install and smoke-test package
+        if: env.PLASMAZONES_RECIPES == 'packaging'
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          dnf install -y "./dist/plasmazones-$VERSION"-*.rpm
+          bash packaging/smoke-test.sh
 
       - name: Upload artifact
         if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
@@ -1218,6 +1240,18 @@ jobs:
         with:
           path: /var/cache/plasmazones-ccache
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # A tag from before the move carries its own recipes, which have no smoke
+      # test.
+      - name: Install and smoke-test package
+        if: env.PLASMAZONES_RECIPES == 'packaging'
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/plasmazones-$VERSION"-*.rpm
+          bash packaging/smoke-test.sh
 
       - name: Upload artifact
         if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'
@@ -1725,6 +1759,16 @@ jobs:
         run: |
           mkdir -p dist
           mv packaging/arch/*.pkg.tar.zst dist/
+
+      # A tag from before the move carries its own recipes, which have no smoke
+      # test.
+      - name: Install and smoke-test package
+        if: env.PLASMAZONES_RECIPES == 'packaging'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman -U --noconfirm dist/plasmazones-[0-9]*.pkg.tar.zst
+          bash packaging/smoke-test.sh
 
       - name: Upload artifact
         if: needs.version.outputs.warm != 'true' || github.event_name == 'pull_request'

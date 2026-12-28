@@ -61,6 +61,12 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 # list of Source0. %%install stops the build when the unpacked tree does not
 # agree.
 %global placement_dbus %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/plasmazones/data/org.phosphor_works.Placement.service.in" >/dev/null 2>&1 && echo 1 || echo 0)
+# 1 when the source tree installs the completion scripts and the man page of
+# plasmazonesctl, else 0. Trees of the 3.6 and 3.7 lines have no plasmazonesctl.
+# %%files must know this when rpm parses the spec, before %%prep unpacks the
+# source, so the spec reads the list of Source0. %%install stops the build when
+# the unpacked tree does not agree.
+%global ctl_reference %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/ctl/plasmazonesctl.program.json" >/dev/null 2>&1 && echo 1 || echo 0)
 
 # The archives the build compiles in or installs: the phosphor-libs,
 # phosphor-engine-libs and phosphor-components commits, the branding release
@@ -386,6 +392,16 @@ else
     test %{placement_dbus} = 0 ||
         { echo "Source0 has D-Bus placement files, but the unpacked tree has none." >&2; exit 1; }
 fi
+# The 4.0 line installs the completion scripts and the man page of
+# plasmazonesctl. %%files lists them only when ctl_reference is 1. The two tests
+# below stop the build when the unpacked tree and Source0 do not agree.
+if [ -f "$pzsrc/ctl/plasmazonesctl.program.json" ]; then
+    test %{ctl_reference} = 1 ||
+        { echo "The tree installs the man page of plasmazonesctl, but %%files does not list it. rpm did not find PlasmaZones-%{version}/ctl/plasmazonesctl.program.json in Source0 when it parsed the spec." >&2; exit 1; }
+else
+    test %{ctl_reference} = 0 ||
+        { echo "Source0 has the man page of plasmazonesctl, but the unpacked tree has none." >&2; exit 1; }
+fi
 # The notices of the code and the fonts that the programs compile in. %%files
 # takes their whole directory, so a missing one stops the build here.
 # The 4.0 line has the fonts, and it is the first with version 12 of the
@@ -450,6 +466,24 @@ echo ""
 %{_bindir}/plasmazones*
 # The shader pack checker, from the pinned phosphor-engine-libs tree.
 %{_bindir}/phosphor-pack-validate
+
+%if %{ctl_reference}
+# The man page and the completion scripts of plasmazonesctl (see ctl_reference
+# at Source0). openSUSE: own the parent directories, because no hard dependency
+# drags the shells in. On Fedora the filesystem package owns them.
+%if 0%{?suse_version}
+%dir %{_datadir}/bash-completion
+%dir %{_datadir}/bash-completion/completions
+%dir %{_datadir}/zsh
+%dir %{_datadir}/zsh/site-functions
+%dir %{_datadir}/fish
+%dir %{_datadir}/fish/vendor_completions.d
+%endif
+%{_mandir}/man1/plasmazonesctl.1*
+%{_datadir}/bash-completion/completions/plasmazonesctl
+%{_datadir}/zsh/site-functions/_plasmazonesctl
+%{_datadir}/fish/vendor_completions.d/plasmazonesctl.fish
+%endif
 
 # PlasmaZones' private libraries: its own, its copy of the Phosphor libraries
 # at the commits it pins and their layer-shell QPA plugin, in its own
