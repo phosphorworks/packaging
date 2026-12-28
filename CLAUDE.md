@@ -48,7 +48,7 @@ repository is the only one that publishes it.
 
 | Path | Contents |
 | --- | --- |
-| `plasmazones/` | PlasmaZones recipes (`arch/`, `debian/`, `rpm/`, `obs/`, `local-install/`), changelog generator and 3.5.x retarget script |
+| `plasmazones/` | PlasmaZones recipes (`arch/`, `debian/`, `rpm/`, `obs/`, `local-install/`), changelog generator, `smoke-test.sh` and 3.5.x retarget script |
 | `afterglow/` | Afterglow recipes (`arch/`, `debian/`, `rpm/`, `obs/`), changelog generator and `smoke-test.sh` |
 | `lambent/`, `phosphor/`, `mullion/`, `lanthorn/`, `facet/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app (`facet/` builds `facet` and `phosphor-placement-settings`) |
 | `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
