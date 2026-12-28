@@ -48,7 +48,13 @@ Summary:        Window snapping, tiling and scrolling for KDE Plasma
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND BSL-1.0 AND BSD-3-Clause AND CC0-1.0 AND HPND-sell-variant AND OFL-1.1
 URL:            https://github.com/phosphorworks/PlasmaZones
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
-# 1 when the source tree builds the two control modules of the settings app,
+# 1 when the source tree builds the bundled settings program (plasmazones-settings,
+# 3.6 and 3.7 lines), else 0 (4.0+, where standalone Facet hosts the window and
+# placement.so). %%files and Requires must know this when rpm parses the spec,
+# before %%prep unpacks the source, so the spec reads the list of Source0.
+# %%install stops the build when the unpacked tree does not agree.
+%global has_bundled_settings %(tar -tzf "%{SOURCE0}" "PlasmaZones-%{version}/settings/src/main.cpp" >/dev/null 2>&1 && echo 1 || echo 0)
+# 1 when the source tree builds control modules for the settings app,
 # else 0. A tree of the 3.6 line builds none (its settings app holds its
 # pages). %%files must know this when rpm parses the spec, before %%prep
 # unpacks the source, so the spec reads the list of Source0. %%install stops
@@ -255,6 +261,12 @@ Recommends:     hwdata
 # Standalone layout and scrolling template editor. Soft dependency until
 # mullion is published in the distro repositories.
 Recommends:     mullion
+%if !%{has_bundled_settings}
+# The 4.0 line delegates the settings window and shared placement pages to
+# standalone Facet and its phosphor-placement-settings control module.
+Requires:       facet
+Requires:       phosphor-placement-settings
+%endif
 
 # The KDE Frameworks floor of the build. Each KDE Frameworks release adds API,
 # and its libraries have no symbol versions. Thus the soname requirements also
@@ -282,7 +294,16 @@ Recommends:     mullion
 # library give two requirements on one line, which rpm reads correctly. The
 # generator is a %%define, because a %%global expands the escaped query format
 # too early.
+%if %{has_bundled_settings}
 %global _local_file_attrs kf6floor
+%else
+# On 4.0+, add the facetabi generator: reads the installed ABI manifest at
+# %%{_datadir}/phosphor-works/plasmazones/facet-abi.txt and emits exact
+# `facet-abi(<kebab-repo>) = <digest>` Requires so plasmazones installs only
+# alongside a Facet and phosphor-placement-settings build matching the header
+# digests that AbiStamp verifies at run time.
+%global _local_file_attrs kf6floor:facetabi
+%endif
 %global __kf6floor_magic ^(setuid,? )?(setgid,? )?(sticky )?ELF (32|64)-bit.*$
 %global __kf6floor_exclude_path ^/usr/lib/debug/
 %define __kf6floor_requires /bin/sh -c '\
@@ -298,6 +319,32 @@ Recommends:     mullion
             echo "!no-package-owns-%{_libdir}/$lib"\
         fi\
     done'
+%if !%{has_bundled_settings}
+%global __facetabi_path ^%{_datadir}/phosphor-works/plasmazones/facet-abi\.txt$
+%define __facetabi_requires /bin/sh -c '\
+    while read -r file; do\
+        emitted=0\
+        while read -r repo ver digest extra || [ -n "$repo" ]; do\
+            [ -n "$repo" ] || continue\
+            norm=$(printf "%%s" "$repo" | sed -E "s/([a-z0-9])([A-Z])/\\1-\\2/g; s/([A-Z]+)([A-Z][a-z])/\\1-\\2/g" | tr "[:upper:]" "[:lower:]")\
+            if [ -n "$extra" ]; then\
+                echo "facetabi: malformed line in $file: $repo $ver $digest $extra" >&2\
+                echo "!bad-facet-abi-$norm"\
+                continue\
+            fi\
+            case "$digest" in\
+                [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;\
+                *) echo "facetabi: bad digest in $file: $repo $ver $digest" >&2; echo "!bad-facet-abi-$norm"; continue ;;\
+            esac\
+            echo "facet-abi($norm) = $digest"\
+            emitted=1\
+        done < "$file"\
+        if [ "$emitted" -eq 0 ]; then\
+            echo "facetabi: no capability emitted from $file" >&2\
+            echo "!empty-facet-abi"\
+        fi\
+    done'
+%endif
 
 # Post-install scriptlet dependencies — must be in preamble (rpmbuild
 # parses Requires(post) only here; placing them after %%install is
@@ -357,19 +404,41 @@ Features:
 # The source directory. The checks below read it after %%cmake_install.
 pzsrc=$PWD
 %cmake_install
-# The settings app loads its two control modules through its module catalog,
-# and reads its translations and the placement host file at run time. A missing
-# file shows as a missing page or an untranslated one, not as an error. Thus
-# the build fails here when one of them is missing, and when a module cannot
-# find the private libraries. The run path counts four levels up from the
-# module, from %%{_libdir}/qt6/plugins/phosphor-works/control to %%{_libdir}.
-# A tree of the 3.6 line builds no control modules. %%files lists them only
-# when control_modules is 1. The two tests of control_modules below stop the
-# build when the unpacked tree and Source0 do not agree.
+# The 3.6 and 3.7 lines carry settings/src/main.cpp (plasmazones-settings).
+# The 4.0 line delegates the settings window and placement.so to standalone
+# Facet and phosphor-placement-settings. The two tests below stop the build
+# when the unpacked tree and Source0 do not agree.
+if [ -f "$pzsrc/settings/src/main.cpp" ]; then
+    test %{has_bundled_settings} = 1 ||
+        { echo "The tree builds plasmazones-settings, but %%files does not expect it. rpm did not find PlasmaZones-%{version}/settings/src/main.cpp in Source0 when it parsed the spec." >&2; exit 1; }
+else
+    test %{has_bundled_settings} = 0 ||
+        { echo "Source0 has settings/src/main.cpp, but the unpacked tree has none." >&2; exit 1; }
+    # placement.so ships from Facet (phosphor-placement-settings), and
+    # phosphor-components_*.qm ships from Facet (which plasmazones requires).
+    rm -f %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+    rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
+fi
+# The settings host loads control modules through its module catalog, and reads
+# translations and the placement host file at run time. A missing file shows as
+# a missing page or an untranslated one, not as an error. Thus the build fails
+# here when one of them is missing, and when a module cannot find the private
+# libraries. The run path counts four levels up from the module, from
+# %%{_libdir}/qt6/plugins/phosphor-works/control to %%{_libdir}. A tree of the
+# 3.6 line builds no control modules. %%files lists them only when
+# control_modules is 1. The two tests of control_modules below stop the build
+# when the unpacked tree and Source0 do not agree.
 if [ -f "$pzsrc/settings/modules/plasmazones/CMakeLists.txt" ]; then
     test %{control_modules} = 1 ||
         { echo "The tree builds control modules, but %%files does not list them. rpm did not find PlasmaZones-%{version}/settings/modules/plasmazones/CMakeLists.txt in Source0 when it parsed the spec." >&2; exit 1; }
-    for module in placement plasmazones; do
+    if [ -f "$pzsrc/settings/src/main.cpp" ]; then
+        modules="placement plasmazones"
+    else
+        modules="plasmazones"
+        test ! -e %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so ||
+            { echo "unexpected placement.so (owned by phosphor-placement-settings)" >&2; exit 1; }
+    fi
+    for module in $modules; do
         so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/$module.so
         test -f "$so" || { echo "missing: $so" >&2; exit 1; }
         dyn=$(readelf -d "$so")
@@ -417,12 +486,23 @@ done
 for file in \
     %{_libdir}/phosphor-works/%{name}/libPhosphorControl.so.0 \
     %{_datadir}/phosphor-works/placement-hosts/%{name}.json \
-    %{_datadir}/phosphor-works/%{name}/translations/control-module-placement_de.qm \
-    %{_datadir}/phosphor-works/%{name}/translations/control-module-plasmazones_de.qm \
-    %{_datadir}/phosphor-works/%{name}/translations/facet_de.qm \
     %{_datadir}/phosphor-works/%{name}/translations/%{name}_de.qm; do
-    test -f "%{buildroot}$file" || { echo "missing: $file" >&2; exit 1; }
+    test -s "%{buildroot}$file" || { echo "missing: $file" >&2; exit 1; }
 done
+if [ -f "$pzsrc/settings/src/main.cpp" ]; then
+    for file in \
+        %{_datadir}/phosphor-works/%{name}/translations/control-module-placement_de.qm \
+        %{_datadir}/phosphor-works/%{name}/translations/control-module-plasmazones_de.qm \
+        %{_datadir}/phosphor-works/%{name}/translations/facet_de.qm; do
+        test -s "%{buildroot}$file" || { echo "missing: $file" >&2; exit 1; }
+    done
+else
+    for file in \
+        %{_datadir}/phosphor-works/%{name}/translations/control-module-plasmazones_de.qm \
+        %{_datadir}/phosphor-works/%{name}/facet-abi.txt; do
+        test -s "%{buildroot}$file" || { echo "missing: $file" >&2; exit 1; }
+    done
+fi
 
 %post
 # Refresh KDE service cache
@@ -458,7 +538,7 @@ echo ""
 %doc README.md
 
 # Executables with the plasmazones prefix (plasmazonesd, plasmazonesctl,
-# plasmazones-report, and plasmazones-settings). Trees on 3.6 and 3.7 also ship
+# plasmazones-report). Trees on 3.6 and 3.7 also ship plasmazones-settings and
 # plasmazones-editor.
 # plasmazones-shader-render shares the prefix but never reaches the
 # buildroot: it needs PLASMAZONES_BUILD_TOOLS=ON plus PLASMAZONES_INSTALL_SHADER_RENDER_TOOL=ON
@@ -504,18 +584,19 @@ echo ""
 %endif
 %{_libdir}/qt6/plugins/kwin/effects/plugins/kwin_effect_plasmazones.so
 
-# The control modules of the settings app (placement and plasmazones), in a
-# tree that builds them (see control_modules at Source0): the directory
-# %%{_libdir}/qt6/plugins/phosphor-works/control, where the module catalog of
-# the settings app looks for modules, and the suite directory phosphor-works/
-# above it, which every Phosphor app shares. Both modules carry the ABI stamp of
-# the Phosphor libraries in %%{_libdir}/phosphor-works/%%{name}, and the module
-# catalog refuses a module of another build. Thus this one package holds the
-# program and both modules. rpm stops the build when one of them is missing.
+# The control modules for Facet, in a tree that builds them (see
+# control_modules at Source0): the directory
+# %%{_libdir}/qt6/plugins/phosphor-works/control, where the module catalog
+# looks for modules, and the suite directory phosphor-works/ above it, which
+# every Phosphor app shares. On 4.0+, placement.so ships from
+# phosphor-placement-settings and PlasmaZones ships only plasmazones.so.
+# rpm stops the build when an expected module is missing.
 %if %{control_modules}
 %dir %{_libdir}/qt6/plugins/phosphor-works
 %dir %{_libdir}/qt6/plugins/phosphor-works/control
+%if %{has_bundled_settings}
 %{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+%endif
 %{_libdir}/qt6/plugins/phosphor-works/control/plasmazones.so
 %endif
 
@@ -531,11 +612,17 @@ echo ""
 %endif
 
 # Desktop files
+%if %{has_bundled_settings}
 %{_datadir}/applications/org.phosphor_works.*.desktop
+%else
+%{_datadir}/applications/org.phosphor_works.PlasmaZones.desktop
+%endif
 %{_datadir}/applications/kcm_plasmazones_*.desktop
 
-# AppStream metainfo for distro app stores (Discover, GNOME Software, ...)
+%if %{has_bundled_settings}
+# AppStream metainfo for distro app stores (3.6 and 3.7 lines, moved to Facet in 4.0)
 %{_datadir}/metainfo/org.phosphor_works.*.metainfo.xml
+%endif
 
 # KGlobalAccel component (display name + icon in Shortcuts KCM)
 %{_datadir}/kglobalaccel/plasmazonesd.desktop
@@ -558,12 +645,15 @@ echo ""
 # settings app in this tree.
 %{_datadir}/phosphor-works/
 
-# Icons — the standard hicolor theme directories are owned by
-# hicolor-icon-theme (a hard Requires), so glob only our SVGs there.
-# hicolor-light is a PlasmaZones-specific theme variant that no other
-# package ships, so own its whole tree — otherwise the OBS
-# "directories not owned by a package" check fails.
+# Icons. The standard hicolor theme directories are owned by
+# hicolor-icon-theme (a hard Requires), so glob only our icons there.
+# hicolor-light is a suite theme variant that no distro package ships, so own
+# its tree. Otherwise the OBS "directories not owned by a package" check fails.
+%if %{has_bundled_settings}
 %{_datadir}/icons/hicolor/*/apps/org.phosphor_works.*
+%else
+%{_datadir}/icons/hicolor/*/apps/org.phosphor_works.PlasmaZones.*
+%endif
 %{_datadir}/icons/hicolor-light/
 
 # Systemd user service

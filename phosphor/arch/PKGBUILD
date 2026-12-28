@@ -18,6 +18,8 @@ arch=('x86_64')
 url='https://github.com/phosphorworks/Phosphor'
 license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' 'HPND-sell-variant' 'CC-BY-SA-4.0' 'OFL-1.1')
 depends=(
+    'facet'
+    'phosphor-placement-settings'
     'qt6-base'
     'qt6-declarative'
     'qt6-shadertools'
@@ -71,6 +73,29 @@ sha256sums=(
     # pinned-archives: pkgbuild-sha256sums
 )
 
+# Appends dynamic facet-abi-<repo>=<digest> capabilities from an installed ABI
+# manifest to the package's depends array. Kept in a helper outside package()
+# because makepkg's static lint_depends greps package() bodies and evaluates
+# depends+=() lines before build() runs.
+_append_abi_depends() {
+    local manifest=$1 repo ver digest extra norm emitted=0
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    while read -r repo ver digest extra || [[ -n $repo ]]; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        depends+=("facet-abi-${norm}=${digest}")
+        emitted=1
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability found in $manifest" >&2
+        return 1
+    fi
+}
+
 build() {
     cmake -B build -S "Phosphor-$pkgver" -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -84,10 +109,27 @@ build() {
 
 package() {
     # Also installs the private copy of the Phosphor libraries in
-    # /usr/lib/phosphor-works/phosphor, the placement and phosphor control
-    # modules, session files, shader packs, cursor themes, and the notices of
+    # /usr/lib/phosphor-works/phosphor, the phosphor control module, session
+    # files, shader packs, cursor themes, ABI manifest, and the notices of
     # compiled-in third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
+    # placement.so ships from Facet (phosphor-placement-settings), and
+    # phosphor-components_*.qm ships from Facet (which phosphor requires).
+    rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+    rmdir --ignore-fail-on-non-empty "$pkgdir/usr/share/phosphor-works/translations" 2>/dev/null || true
+
+    local so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/phosphor.so"
+    [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
+    local dyn
+    dyn=$(readelf -d "$so")
+    printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/phosphor\]' >/dev/null ||
+        { echo "wrong run path: $so" >&2; return 1; }
+    [[ -s $pkgdir/usr/share/phosphor-works/placement-hosts/phosphor.json ]] ||
+        { echo "missing: /usr/share/phosphor-works/placement-hosts/phosphor.json" >&2; return 1; }
+
+    _append_abi_depends "$pkgdir/usr/share/phosphor-works/phosphor/facet-abi.txt"
+
     install -Dm644 "Phosphor-$pkgver/LICENSES/GPL-3.0-or-later.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 build/_phosphor_deps/phosphor-libs-*/COPYING.LESSER "$pkgdir/usr/share/licenses/$pkgname/COPYING.LESSER"
 }

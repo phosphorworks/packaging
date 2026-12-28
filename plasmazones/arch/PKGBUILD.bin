@@ -60,11 +60,46 @@ source=("$pkgname-$pkgver-$pkgrel.tar.gz::$url/releases/download/$_release/plasm
 sha256sums=('SKIP')
 install=plasmazones.install
 
+# Appends facet, phosphor-placement-settings, and dynamic
+# facet-abi-<repo>=<digest> capabilities from an installed ABI manifest to
+# the package's depends array on 4.0+ tarballs. Kept in a helper outside
+# package() because makepkg's static lint_depends greps package() bodies and
+# evaluates depends+=() lines before build() runs.
+_append_facet_depends() {
+    local manifest=$1 repo ver digest extra norm dep emitted=0
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    for dep in facet phosphor-placement-settings; do
+        if [[ " ${depends[*]} " != *" $dep "* ]]; then
+            depends+=("$dep")
+        fi
+    done
+    while read -r repo ver digest extra || [[ -n $repo ]]; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        depends+=("facet-abi-${norm}=${digest}")
+        emitted=1
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability found in $manifest" >&2
+        return 1
+    fi
+}
+
 package() {
     # The release tarball holds the whole install prefix, including the
     # private copy of the Phosphor libraries in
     # usr/lib/phosphor-works/plasmazones. A straight copy keeps it.
     cp -a "$srcdir/plasmazones-linux-x86_64/usr" "$pkgdir/usr"
+
+    if [[ -s "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt" ]]; then
+        rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+        rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+        _append_facet_depends "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt"
+    fi
 
     # License files — GPL-3.0-or-later (main) + LGPL-2.1-or-later (the
     # bundled Phosphor component libraries). The release tarball carries

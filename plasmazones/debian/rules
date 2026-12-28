@@ -3,6 +3,8 @@
 # PlasmaZones Debian build rules
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+include /usr/share/dpkg/architecture.mk
+
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 %:
@@ -30,22 +32,35 @@ override_dh_auto_configure:
 override_dh_auto_test:
 	# Skip tests during package build
 
-# The settings app loads its two control modules through its module catalog,
-# and reads its translations and the placement host file at run time. A missing
-# file shows as a missing page or an untranslated one, not as an error. Thus
-# the build fails here when one of them is missing, and when a module cannot
-# find the private libraries. The run path counts four levels up from the
-# module, from lib/$(DEB_HOST_MULTIARCH)/qt6/plugins/phosphor-works/control to
+# The settings host loads control modules through its module catalog, and reads
+# translations and the placement host file at run time. A missing file shows as
+# a missing page or an untranslated one, not as an error. Thus the build fails
+# here when one of them is missing, and when a module cannot find the private
+# libraries. The run path counts four levels up from the module, from
+# lib/$(DEB_HOST_MULTIARCH)/qt6/plugins/phosphor-works/control to
 # lib/$(DEB_HOST_MULTIARCH). A tree of the 3.6 line builds no control modules
-# (its settings app holds its pages), so the modules are checked only in a
-# tree that builds them.
+# (its settings app holds its pages), so the modules are checked only in a tree
+# that builds them. On 4.0+ (no settings/src/main.cpp), placement.so and
+# phosphor-components_*.qm ship from Facet and are removed here.
 PZ_ROOT = $(CURDIR)/debian/plasmazones
 PZ_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
 override_dh_auto_install:
 	dh_auto_install
-	set -e; if [ -f settings/modules/plasmazones/CMakeLists.txt ]; then \
-		for module in placement plasmazones; do \
-			so=$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/$$module.so; \
+	set -eu; \
+	if [ ! -f settings/src/main.cpp ]; then \
+		rm -f "$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so"; \
+		rm -f "$(PZ_ROOT)/usr/share/phosphor-works/translations"/phosphor-components_*.qm; \
+	fi
+	set -eu; if [ -f settings/modules/plasmazones/CMakeLists.txt ]; then \
+		if [ -f settings/src/main.cpp ]; then \
+			modules="placement plasmazones"; \
+		else \
+			modules="plasmazones"; \
+			test ! -e "$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so" || \
+				{ echo "unexpected placement.so (owned by phosphor-placement-settings)" >&2; exit 1; }; \
+		fi; \
+		for module in $$modules; do \
+			so="$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/$$module.so"; \
 			test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
 			dyn=$$(readelf -d "$$so"); \
 			printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/plasmazones\]' >/dev/null || \
@@ -57,19 +72,61 @@ override_dh_auto_install:
 	# The notices of the code and the fonts that the programs compile in.
 	# The 4.0 line has the fonts, and it is the first with version 12 of the
 	# config. A tree of the 3.6 or 3.7 line has none.
-	set -e; notices="Lua Luau jsoncons wayland-protocols"; \
+	set -eu; notices="Lua Luau jsoncons wayland-protocols"; \
 	if [ -f libs/plasmazones-core/src/config/configmigration_v12.cpp ]; then \
 		notices="$$notices Manrope JetBrainsMono"; \
 	fi; \
 	for notice in $$notices; do \
 		test -s "$(PZ_ROOT)/usr/share/licenses/plasmazones/LICENSE.$$notice" || { echo "missing: LICENSE.$$notice" >&2; exit 1; }; \
 	done
-	set -e; for file in \
+	set -eu; for file in \
 		$(PZ_LIBDIR)/phosphor-works/plasmazones/libPhosphorControl.so.0 \
 		/usr/share/phosphor-works/placement-hosts/plasmazones.json \
-		/usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm \
-		/usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
-		/usr/share/phosphor-works/plasmazones/translations/facet_de.qm \
 		/usr/share/phosphor-works/plasmazones/translations/plasmazones_de.qm; do \
-		test -f "$(PZ_ROOT)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
-	done
+		test -s "$(PZ_ROOT)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
+	done; \
+	if [ -f settings/src/main.cpp ]; then \
+		for file in \
+			/usr/share/phosphor-works/plasmazones/translations/control-module-placement_de.qm \
+			/usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
+			/usr/share/phosphor-works/plasmazones/translations/facet_de.qm; do \
+			test -s "$(PZ_ROOT)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
+		done; \
+	else \
+		for file in \
+			/usr/share/phosphor-works/plasmazones/translations/control-module-plasmazones_de.qm \
+			/usr/share/phosphor-works/plasmazones/facet-abi.txt; do \
+			test -s "$(PZ_ROOT)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
+		done; \
+	fi
+
+# On 4.0+ (where standalone Facet hosts the settings window and placement.so),
+# require facet, phosphor-placement-settings, and the exact facet-abi virtual
+# packages matching share/phosphor-works/plasmazones/facet-abi.txt. Trees on
+# the 3.6 and 3.7 lines carry settings/src/main.cpp and require none of them.
+override_dh_gencontrol:
+	set -eu; \
+	if [ -f settings/src/main.cpp ]; then \
+		dh_gencontrol -- "-Vfacet:Depends="; \
+	else \
+		manifest="$(PZ_ROOT)/usr/share/phosphor-works/plasmazones/facet-abi.txt"; \
+		test -s "$$manifest" || { echo "missing or empty ABI manifest: $$manifest" >&2; exit 1; }; \
+		facet_deps="facet, phosphor-placement-settings"; \
+		emitted=0; \
+		while read -r repo ver digest extra || [ -n "$$repo" ]; do \
+			[ -n "$$repo" ] || continue; \
+			if [ -n "$$extra" ]; then \
+				echo "malformed line in $$manifest: $$repo $$ver $$digest $$extra" >&2; \
+				exit 1; \
+			fi; \
+			case "$$digest" in \
+				[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; \
+				*) echo "bad digest in $$manifest: $$repo $$ver $$digest" >&2; exit 1 ;; \
+			esac; \
+			norm=$$(printf '%s' "$$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]'); \
+			facet_deps="$$facet_deps, facet-abi-$$norm-$$digest"; \
+			emitted=1; \
+		done < "$$manifest"; \
+		test "$$emitted" -eq 1 || { echo "no ABI capabilities found in $$manifest" >&2; exit 1; }; \
+		dh_gencontrol -- "-Vfacet:Depends=$$facet_deps"; \
+	fi
