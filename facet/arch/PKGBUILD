@@ -1,0 +1,195 @@
+# Maintainer: Phosphor Works Team <fuddlesworth at users dot noreply dot github dot com>
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The split Arch recipe of Facet (facet and phosphor-placement-settings). Facet
+# has no release yet: .github/workflows/app-packages.yml of the packaging
+# repository builds this recipe from Facet's default branch and publishes
+# nothing. It sets pkgver to the version in Facet's project() call and puts the
+# source tarball next to this file, so makepkg does not download the tag.
+#
+# Requires Qt 6.11 and KF6 6.26.
+
+pkgbase=facet
+pkgname=('facet' 'phosphor-placement-settings')
+pkgver=0.0.0
+pkgrel=1
+arch=('x86_64')
+url='https://github.com/phosphorworks/Facet'
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'HPND-sell-variant' 'CC-BY-SA-4.0' 'CC0-1.0' 'OFL-1.1')
+makedepends=(
+    'cmake'
+    'extra-cmake-modules'
+    'ninja'
+    'pkgconf'
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-shadertools'
+    'qt6-svg'
+    'qt6-tools'
+    'qt6-wayland'
+    'kirigami'
+    'wayland'
+    'wayland-protocols'
+    'vulkan-headers'
+    # phosphor-audio captures desktop monitor audio through libpipewire.
+    'libpipewire'
+)
+# The release tarball, then the archives that the build compiles or installs:
+# the commits and the release that cmake/FacetDependencies.cmake pins (version,
+# URL and SHA-256), and Luau and jsoncons, which the pinned phosphor-libs
+# commit pins in its cmake/PhosphorDependencies.cmake. They stay archives
+# (noextract): build() gives $srcdir to CMake as PHOSPHOR_DEPS_ARCHIVES, which
+# checks each hash and unpacks it, so the build never reaches the network. This
+# file names none of them: before a build, tools/recipe-pins.py of this
+# repository replaces each "pinned-archives" marker line with one entry for
+# each archive, from the pin files of the source tree that is built.
+source=(
+    "$pkgbase-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+    # pinned-archives: pkgbuild-source
+)
+noextract=(
+    # pinned-archives: pkgbuild-noextract
+)
+# The first entry is 'SKIP': the release tarball has no hash before the first
+# release.
+sha256sums=(
+    'SKIP'
+    # pinned-archives: pkgbuild-sha256sums
+)
+
+# Appends dynamic facet-abi-<repo>=<digest> capabilities from an installed ABI
+# manifest to the active split package's provides array. Kept in a helper
+# outside package_*() because makepkg's static lint_provides greps package_*()
+# bodies and evaluates provides+=() lines before build() runs.
+_append_abi_provides() {
+    local manifest=$1 filter=$2 repo ver digest extra norm emitted=0
+    provides=()
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    while read -r repo ver digest extra; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        if [[ $filter == all || $norm == "$filter" ]]; then
+            provides+=("facet-abi-${norm}=${digest}")
+            emitted=1
+        fi
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability matched filter '$filter' in $manifest" >&2
+        return 1
+    fi
+}
+
+build() {
+    cmake -B build -S "Facet-$pkgver" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DPHOSPHORSHORTCUTS_USE_KGLOBALACCEL=OFF \
+        -DPHOSPHOR_DEPS_ARCHIVES="$srcdir" \
+        -Wno-dev
+    cmake --build build
+}
+
+package_facet() {
+    pkgdesc='Settings application for the phosphor-works suite'
+    depends=(
+        'qt6-base'
+        'qt6-declarative'
+        'qt6-shadertools'
+        'qt6-svg'
+        'qt6-wayland'
+        'kirigami'
+        'libpipewire'
+        'hicolor-icon-theme'
+    )
+    optdepends=(
+        'qqc2-desktop-style: native KDE Plasma widget style'
+    )
+    conflicts=('plasmazones<4.0')
+
+    # Installs facet, the private Phosphor libraries and shared QML modules in
+    # /usr/lib/phosphor-works/facet, desktop and AppStream metadata, icons,
+    # translations, ABI manifests, and license texts/notices in
+    # /usr/share/licenses/facet.
+    DESTDIR="$pkgdir" cmake --install build
+
+    # Remove files owned by the phosphor-placement-settings subpackage and
+    # host-owned data trees installed by phosphor-engine-libs (owned by
+    # PlasmaZones and Phosphor).
+    rm -rf \
+        "$pkgdir/usr/lib/qt6" \
+        "$pkgdir/usr/share/phosphor-works/algorithms" \
+        "$pkgdir/usr/share/phosphor-works/layouts" \
+        "$pkgdir/usr/share/phosphor-works/scrolling-templates"
+    rm -f "$pkgdir/usr/share/phosphor-works/facet/placement-abi.txt"
+    rm -f "$pkgdir/usr/share/phosphor-works/translations"/control-module-placement_*.qm
+
+    local file
+    for file in \
+        usr/bin/facet \
+        usr/lib/phosphor-works/facet/libPhosphorControl.so.0 \
+        usr/share/phosphor-works/facet/facet-abi.txt \
+        usr/share/phosphor-works/translations/facet_de.qm \
+        usr/share/phosphor-works/translations/phosphor-components_de.qm \
+        usr/share/licenses/facet/GPL-3.0-or-later.txt \
+        usr/share/licenses/facet/LGPL-2.1-or-later.txt \
+        usr/share/licenses/facet/CC0-1.0.txt \
+        usr/share/licenses/facet/CC-BY-SA-4.0.txt \
+        usr/share/licenses/facet/LICENSE.Lua \
+        usr/share/licenses/facet/LICENSE.Luau \
+        usr/share/licenses/facet/LICENSE.jsoncons \
+        usr/share/licenses/facet/LICENSE.wayland-protocols \
+        usr/share/licenses/facet/LICENSE.Manrope \
+        usr/share/licenses/facet/LICENSE.JetBrainsMono; do
+        [[ -s $pkgdir/$file ]] || { echo "missing: /$file" >&2; return 1; }
+    done
+
+    _append_abi_provides "$pkgdir/usr/share/phosphor-works/facet/facet-abi.txt" all
+}
+
+package_phosphor-placement-settings() {
+    pkgdesc='Placement settings control module for Facet'
+    license=('GPL-3.0-or-later' 'LGPL-2.1-or-later')
+    depends=(
+        "facet=$pkgver-$pkgrel"
+        'qt6-base'
+        'qt6-declarative'
+    )
+    conflicts=('plasmazones<4.0')
+
+    local stage="$srcdir/stage-placement"
+    rm -rf "$stage"
+    DESTDIR="$stage" cmake --install build
+
+    install -Dm755 "$stage/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+    install -Dm644 "$stage/usr/share/phosphor-works/facet/placement-abi.txt" \
+        "$pkgdir/usr/share/phosphor-works/facet/placement-abi.txt"
+    install -dm755 "$pkgdir/usr/share/phosphor-works/translations"
+    cp -a "$stage/usr/share/phosphor-works/translations"/control-module-placement_*.qm \
+        "$pkgdir/usr/share/phosphor-works/translations/"
+    install -Dm644 "Facet-$pkgver/LICENSES/GPL-3.0-or-later.txt" \
+        "$pkgdir/usr/share/licenses/$pkgname/GPL-3.0-or-later.txt"
+    install -Dm644 "Facet-$pkgver/LICENSES/LGPL-2.1-or-later.txt" \
+        "$pkgdir/usr/share/licenses/$pkgname/LGPL-2.1-or-later.txt"
+    rm -rf "$stage"
+
+    local so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+    [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
+    local dyn
+    dyn=$(readelf -d "$so")
+    printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
+        { echo "wrong run path: $so" >&2; return 1; }
+    [[ -s $pkgdir/usr/share/phosphor-works/translations/control-module-placement_de.qm ]] ||
+        { echo "missing: /usr/share/phosphor-works/translations/control-module-placement_de.qm" >&2; return 1; }
+
+    # Emit only phosphor-engine-libs: facet already provides phosphor-libs and
+    # this subpackage requires the exact same version of facet.
+    _append_abi_provides "$pkgdir/usr/share/phosphor-works/facet/placement-abi.txt" phosphor-engine-libs
+}

@@ -123,3 +123,10 @@ packages:
     libraries: [phosphor-libs, phosphor-components, phosphor-shell-libs, branding]
     build:
       workflow: app-packages.yml
+  facet:
+    repo: Facet
+    pins: cmake/FacetDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
+    build:
+      workflow: app-packages.yml

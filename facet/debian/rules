@@ -1,0 +1,142 @@
+#!/usr/bin/make -f
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian build rules of Facet (facet and phosphor-placement-settings).
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+FACET_STAGE = $(CURDIR)/debian/tmp
+FACET_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
+FACET_PRIVATE_DIR = $(CURDIR)/debian/facet$(FACET_LIBDIR)/phosphor-works/facet
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# PHOSPHOR_DEPS_ARCHIVES: the archives that cmake/FacetDependencies.cmake and
+# the pinned phosphor-libs tree pin. CMake checks each against its hash and
+# unpacks it, so the build never reaches the network. Fill packaging/deps
+# first:
+#   cmake -DPHOSPHOR_DEPS_FETCH=packaging/deps -P cmake/FacetDependencies.cmake
+# .github/workflows/app-packages.yml of the packaging repository does this.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
+		-DBUILD_TESTING=OFF \
+		-DPHOSPHORSHORTCUTS_USE_KGLOBALACCEL=OFF \
+		-DPHOSPHOR_DEPS_ARCHIVES=$(CURDIR)/packaging/deps
+
+# The test suite runs in Facet's own CI and in the Nix package.
+override_dh_auto_test:
+
+# Verify placement.so run path, ABI manifests, translations, and license texts
+# in debian/tmp before dh_install splits files across facet and
+# phosphor-placement-settings.
+override_dh_auto_install:
+	dh_auto_install
+	# phosphor-engine-libs installs bundled algorithms, layouts and scrolling
+	# templates into /usr/share/phosphor-works/. Those host-owned data trees
+	# belong to placement hosts (PlasmaZones, Phosphor), not Facet.
+	rm -rf \
+		"$(FACET_STAGE)/usr/share/phosphor-works/algorithms" \
+		"$(FACET_STAGE)/usr/share/phosphor-works/layouts" \
+		"$(FACET_STAGE)/usr/share/phosphor-works/scrolling-templates"
+	set -eu; \
+	so="$(FACET_STAGE)$(FACET_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so"; \
+	test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
+	dyn=$$(readelf -d "$$so"); \
+	printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null || \
+		{ echo "wrong run path: $$so" >&2; exit 1; }; \
+	for file in \
+		$(FACET_LIBDIR)/phosphor-works/facet/libPhosphorControl.so.0 \
+		/usr/share/phosphor-works/facet/facet-abi.txt \
+		/usr/share/phosphor-works/facet/placement-abi.txt \
+		/usr/share/phosphor-works/translations/facet_de.qm \
+		/usr/share/phosphor-works/translations/control-module-placement_de.qm \
+		/usr/share/phosphor-works/translations/phosphor-components_de.qm \
+		/usr/share/licenses/facet/GPL-3.0-or-later.txt \
+		/usr/share/licenses/facet/LGPL-2.1-or-later.txt \
+		/usr/share/licenses/facet/CC0-1.0.txt \
+		/usr/share/licenses/facet/CC-BY-SA-4.0.txt \
+		/usr/share/licenses/facet/LICENSE.Lua \
+		/usr/share/licenses/facet/LICENSE.Luau \
+		/usr/share/licenses/facet/LICENSE.jsoncons \
+		/usr/share/licenses/facet/LICENSE.wayland-protocols \
+		/usr/share/licenses/facet/LICENSE.Manrope \
+		/usr/share/licenses/facet/LICENSE.JetBrainsMono; do \
+		test -s "$(FACET_STAGE)$$file" || { echo "missing: $$file" >&2; exit 1; }; \
+	done
+
+# Neither package ships public shared libraries. Keep private embedded libs
+# out of DEBIAN/shlibs and ldconfig triggers.
+override_dh_makeshlibs:
+
+# placement.so in phosphor-placement-settings links private shared libraries
+# shipped by facet in /usr/lib/<multiarch>/phosphor-works/facet. Resolve facet
+# against its own private directory (avoiding any self-dependency), and pass a
+# temporary local shlibs map only to phosphor-placement-settings so private
+# SONAMEs resolve to the exact facet binary package.
+override_dh_shlibdeps:
+	dh_shlibdeps -pfacet -l"$(FACET_PRIVATE_DIR)"
+	set -eu; \
+	shlibs_tmp="$(CURDIR)/debian/facet-private.shlibs"; \
+	trap 'rm -f "$$shlibs_tmp"' EXIT; \
+	: > "$$shlibs_tmp"; \
+	for lib in "$(FACET_PRIVATE_DIR)"/lib*.so.*; do \
+		[ -f "$$lib" ] || continue; \
+		soname=$$(readelf -d "$$lib" | sed -n 's/.*(SONAME).*Library soname: \[\([^]]*\)\].*/\1/p'); \
+		case "$$soname" in \
+			*.so.*) \
+				name=$${soname%%.so.*}; \
+				ver=$${soname#*.so.}; \
+				printf '%s %s facet (= %s)\n' "$$name" "$$ver" "$(DEB_VERSION)" >> "$$shlibs_tmp" ;; \
+		esac; \
+	done; \
+	test -s "$$shlibs_tmp" || { echo "no private shared libraries found in $(FACET_PRIVATE_DIR)" >&2; exit 1; }; \
+	sort -u -o "$$shlibs_tmp" "$$shlibs_tmp"; \
+	dh_shlibdeps -pphosphor-placement-settings -l"$(FACET_PRIVATE_DIR)" -- -L"$$shlibs_tmp"
+
+# Read the installed ABI manifests and pass exact facet-abi-<repo>-<digest>
+# virtual package capabilities to dpkg-gencontrol.
+override_dh_gencontrol:
+	set -eu; \
+	facet_abi=""; \
+	while read -r repo ver digest extra; do \
+		[ -n "$$repo" ] || continue; \
+		if [ -n "$$extra" ]; then \
+			echo "malformed line in facet-abi.txt: $$repo $$ver $$digest $$extra" >&2; \
+			exit 1; \
+		fi; \
+		case "$$digest" in \
+			[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; \
+			*) echo "bad digest in facet-abi.txt: $$repo $$ver $$digest" >&2; exit 1 ;; \
+		esac; \
+		norm=$$(printf '%s' "$$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]'); \
+		cap="facet-abi-$$norm-$$digest"; \
+		facet_abi="$${facet_abi:+$$facet_abi, }$$cap"; \
+	done < "$(CURDIR)/debian/facet/usr/share/phosphor-works/facet/facet-abi.txt"; \
+	[ -n "$$facet_abi" ] || { echo "no ABI capabilities found in facet-abi.txt" >&2; exit 1; }; \
+	dh_gencontrol -pfacet -- "-Vfacet:AbiProvides=$$facet_abi"; \
+	placement_abi=""; \
+	while read -r repo ver digest extra; do \
+		[ -n "$$repo" ] || continue; \
+		if [ -n "$$extra" ]; then \
+			echo "malformed line in placement-abi.txt: $$repo $$ver $$digest $$extra" >&2; \
+			exit 1; \
+		fi; \
+		case "$$digest" in \
+			[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; \
+			*) echo "bad digest in placement-abi.txt: $$repo $$ver $$digest" >&2; exit 1 ;; \
+		esac; \
+		norm=$$(printf '%s' "$$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]'); \
+		if [ "$$norm" = "phosphor-engine-libs" ]; then \
+			placement_abi="facet-abi-$$norm-$$digest"; \
+		fi; \
+	done < "$(CURDIR)/debian/phosphor-placement-settings/usr/share/phosphor-works/facet/placement-abi.txt"; \
+	[ -n "$$placement_abi" ] || { echo "no phosphor-engine-libs entry found in placement-abi.txt" >&2; exit 1; }; \
+	dh_gencontrol -pphosphor-placement-settings -- "-Vplacement:AbiProvides=$$placement_abi"

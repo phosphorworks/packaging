@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian recipe of Facet (facet and phosphor-placement-settings). Facet has
+# no release yet: .github/workflows/app-packages.yml of the packaging repository
+# builds it on Debian testing and publishes nothing.
+#
+# Requires Qt 6.11 and KF6 6.26.
+Source: facet
+Section: x11
+Priority: optional
+Maintainer: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.25),
+ ninja-build,
+ pkgconf,
+ extra-cmake-modules (>= 6.26.0),
+ qt6-base-dev (>= 6.11.0),
+ qt6-base-private-dev,
+ qt6-declarative-dev,
+ qt6-l10n-tools,
+ qt6-shadertools-dev,
+ qt6-svg-dev,
+ qt6-tools-dev,
+ qt6-wayland-dev (>= 6.11.0),
+ qt6-wayland-private-dev (>= 6.11.0),
+ libkirigami-dev (>= 6.26.0) | libkf6kirigami-dev (>= 6.26.0),
+ libwayland-dev (>= 1.22),
+ wayland-protocols (>= 1.37),
+ libvulkan-dev,
+# Native PipeWire audio capture for phosphor-audio, compiled in-tree with
+# phosphor-libs and embedded for placement.so.
+ libpipewire-0.3-dev (>= 1.0.0),
+Standards-Version: 4.7.0
+Homepage: https://github.com/phosphorworks/Facet
+Vcs-Git: https://github.com/phosphorworks/Facet.git
+Vcs-Browser: https://github.com/phosphorworks/Facet
+Rules-Requires-Root: no
+
+Package: facet
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ qml6-module-org-kde-kirigami (>= 6.26.0),
+ qml6-module-qtcore,
+ qml6-module-qtqml-models,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-effects,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-window,
+ qt6-svg-plugins,
+ qt6-wayland (>= 6.11.0),
+ hicolor-icon-theme,
+Recommends:
+ qml6-module-org-kde-desktop,
+Provides:
+ ${facet:AbiProvides},
+Breaks:
+ plasmazones (<< 4.0),
+Replaces:
+ plasmazones (<< 4.0),
+Description: settings application for the phosphor-works suite
+ Facet is the settings application for the phosphor-works suite. Each installed
+ application registers its settings pages as a control module plugin. Facet
+ provides sidebar navigation, global search, staged Apply and Discard controls,
+ deep links, and aggregated release notes across installed modules.
+
+Package: phosphor-placement-settings
+Architecture: any
+Depends:
+ facet (= ${binary:Version}),
+ ${shlibs:Depends},
+ ${misc:Depends},
+Provides:
+ ${placement:AbiProvides},
+Breaks:
+ plasmazones (<< 4.0),
+Replaces:
+ plasmazones (<< 4.0),
+Description: placement settings control module for Facet
+ The shared placement settings control module for Facet. It provides snapping,
+ tiling, scrolling, rules, shader, and animation configuration pages for
+ compatible phosphor-works placement hosts such as PlasmaZones and Phosphor.
