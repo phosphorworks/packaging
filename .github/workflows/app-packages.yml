@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Lambent, Phosphor, Mullion and Lanthorn have no release yet (workspace#64,
-# workspace#112, workspace#63, workspace#184). Their recipes are in lambent/,
-# phosphor/, mullion/ and lanthorn/ of this repository. This workflow builds
+# Lambent, Phosphor, Mullion, Lanthorn and Facet have no release yet
+# (workspace#64, workspace#112, workspace#63, workspace#184, workspace#26).
+# Their recipes are in lambent/, phosphor/, mullion/, lanthorn/ and facet/ of
+# this repository. This workflow builds
 # each recipe from the default branch of its app, installs the package in a
 # clean container of its distribution and starts the program once. It also
 # builds the Nix package of each app's flake, which runs the test suite of the
@@ -29,6 +30,7 @@ on:
       - phosphor/**
       - mullion/**
       - lanthorn/**
+      - facet/**
       - tools/recipe-pins.py
   push:
     branches: [main]
@@ -38,6 +40,7 @@ on:
       - phosphor/**
       - mullion/**
       - lanthorn/**
+      - facet/**
       - tools/recipe-pins.py
   # The apps move their pins on their default branch. A weekly build shows a
   # recipe that no longer matches the app.
@@ -68,6 +71,8 @@ jobs:
       mullion_version: ${{ steps.pick.outputs.mullion_version }}
       lanthorn_ref: ${{ steps.pick.outputs.lanthorn_ref }}
       lanthorn_version: ${{ steps.pick.outputs.lanthorn_version }}
+      facet_ref: ${{ steps.pick.outputs.facet_ref }}
+      facet_version: ${{ steps.pick.outputs.facet_version }}
     steps:
       - name: Pick the commit and the version of each app
         id: pick
@@ -75,7 +80,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          for app in Lambent Phosphor Mullion Lanthorn; do
+          for app in Lambent Phosphor Mullion Lanthorn Facet; do
               url="https://github.com/phosphorworks/$app"
               ref=HEAD
               if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
@@ -116,6 +121,9 @@ jobs:
           - app: lanthorn
             repo: Lanthorn
             pins: cmake/LanthornDependencies.cmake
+          - app: facet
+            repo: Facet
+            pins: cmake/FacetDependencies.cmake
     container:
       image: debian:testing
     env:
@@ -177,7 +185,14 @@ jobs:
       - name: Install the package and start the program
         run: |
           set -euo pipefail
-          apt-get install -y --no-install-recommends ./dist/${{ matrix.app }}_*.deb
+          shopt -s nullglob
+          pkgs=()
+          for pkg in ./dist/*.deb; do
+              [[ "$pkg" == *-dbgsym_*.deb ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .deb packages found in dist/"; exit 1; }
+          apt-get install -y --no-install-recommends "${pkgs[@]}"
           bash packaging/smoke-test.sh
 
       - name: Upload the package
@@ -207,6 +222,8 @@ jobs:
             repo: Mullion
           - app: lanthorn
             repo: Lanthorn
+          - app: facet
+            repo: Facet
     container:
       image: fedora:44
     env:
@@ -266,7 +283,14 @@ jobs:
       - name: Install the package and start the program
         run: |
           set -euo pipefail
-          dnf install -y "./dist/${{ matrix.app }}-$VERSION"-*.x86_64.rpm
+          shopt -s nullglob
+          pkgs=()
+          for pkg in ./dist/*.rpm; do
+              [[ "$pkg" == *-debuginfo-*.rpm || "$pkg" == *-debugsource-*.rpm ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .rpm packages found in dist/"; exit 1; }
+          dnf install -y "${pkgs[@]}"
           bash ".packaging/${{ matrix.app }}/smoke-test.sh"
 
       - name: Upload the package
@@ -296,6 +320,8 @@ jobs:
             repo: Mullion
           - app: lanthorn
             repo: Lanthorn
+          - app: facet
+            repo: Facet
     container:
       image: archlinux:latest
     env:
@@ -354,7 +380,14 @@ jobs:
       - name: Install the package and start the program
         run: |
           set -euo pipefail
-          pacman -U --noconfirm dist/${{ matrix.app }}-[0-9]*.pkg.tar.zst
+          shopt -s nullglob
+          pkgs=()
+          for pkg in dist/*.pkg.tar.zst; do
+              [[ "$pkg" == *-debug-[0-9]*.pkg.tar.zst ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no Arch packages found in dist/"; exit 1; }
+          pacman -U --noconfirm "${pkgs[@]}"
           bash ".packaging/${{ matrix.app }}/smoke-test.sh"
 
       - name: Upload the package
@@ -386,6 +419,8 @@ jobs:
             repo: Mullion
           - app: lanthorn
             repo: Lanthorn
+          - app: facet
+            repo: Facet
     env:
       REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
     steps:
