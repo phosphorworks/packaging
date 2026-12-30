@@ -88,6 +88,7 @@ for asset in \
     /usr/share/phosphor-works/translations/facet_de.qm \
     /usr/share/phosphor-works/translations/control-module-placement_de.qm \
     /usr/share/phosphor-works/translations/phosphor-components_de.qm \
+    /usr/share/phosphor-works/translations/phosphor-settings_en.qm \
     /usr/share/phosphor-works/facet/facet-abi.txt \
     /usr/share/phosphor-works/facet/placement-abi.txt; do
     if [[ ! -s "$asset" ]]; then

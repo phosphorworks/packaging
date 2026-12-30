@@ -201,6 +201,7 @@ for file in \
     %{_datadir}/phosphor-works/translations/facet_de.qm \
     %{_datadir}/phosphor-works/translations/control-module-placement_de.qm \
     %{_datadir}/phosphor-works/translations/phosphor-components_de.qm \
+    %{_datadir}/phosphor-works/translations/phosphor-settings_en.qm \
     %{_datadir}/licenses/%{name}/GPL-3.0-or-later.txt \
     %{_datadir}/licenses/%{name}/LGPL-2.1-or-later.txt \
     %{_datadir}/licenses/%{name}/CC0-1.0.txt \
