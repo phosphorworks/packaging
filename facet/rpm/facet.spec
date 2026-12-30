@@ -73,8 +73,10 @@ Requires:       qt6-qtshadertools
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland >= 6.11.0
 Requires:       kf6-kirigami >= 6.26.0
+# The pages that still use Kirigami are hard to read with the Fusion style,
+# which Facet takes when this one is not installed.
+Requires:       kf6-qqc2-desktop-style
 Requires:       hicolor-icon-theme
-Recommends:     kf6-qqc2-desktop-style
 # Desktop file, metainfo, icons and translations move here from PlasmaZones 3.7.
 Conflicts:      plasmazones < 4.0
 

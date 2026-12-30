@@ -105,11 +105,11 @@ package_facet() {
         'qt6-svg'
         'qt6-wayland'
         'kirigami'
+        # The pages that still use Kirigami are hard to read with the Fusion
+        # style, which Facet takes when this one is not installed.
+        'qqc2-desktop-style'
         'libpipewire'
         'hicolor-icon-theme'
-    )
-    optdepends=(
-        'qqc2-desktop-style: native KDE Plasma widget style'
     )
     conflicts=('plasmazones<4.0')
 
