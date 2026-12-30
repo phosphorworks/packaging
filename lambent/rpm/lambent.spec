@@ -66,6 +66,7 @@ BuildRequires:  vulkan-headers
 # (DDC/CI).
 BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
 BuildRequires:  polkit-qt6-1-devel
+BuildRequires:  pkgconfig(polkit-gobject-1)
 BuildRequires:  pam-devel
 BuildRequires:  pkgconfig(ddcutil)
 BuildRequires:  systemd-rpm-macros
