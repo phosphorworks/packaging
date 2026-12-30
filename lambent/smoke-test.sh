@@ -2,19 +2,36 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Checks an installed Lambent package: each program finds every library that
-# it links, the Phosphor libraries come from the private directory of Lambent,
-# the font licenses, the completion scripts and the man page of lambentctl are
-# there, and both programs start and print their version.
+# Checks an installed Lambent package: each program and the control module find
+# every library that they link, the Phosphor libraries come from the private
+# directory of Lambent, the font licenses, the completion scripts and the man
+# page of lambentctl are there, and both programs start and print their
+# version.
 # .github/workflows/app-packages.yml runs it after it installs the package.
 
 set -euo pipefail
 
-for program in lambent lambentctl; do
-    path="$(command -v "$program")"
+# The settings pages for Facet. Debian has a folder of its own for the
+# architecture.
+control_module=""
+for candidate in \
+    /usr/lib/qt6/plugins/phosphor-works/control/lambent.so \
+    /usr/lib64/qt6/plugins/phosphor-works/control/lambent.so \
+    /usr/lib/*/qt6/plugins/phosphor-works/control/lambent.so; do
+    if [[ -f "$candidate" ]]; then
+        control_module="$candidate"
+        break
+    fi
+done
+if [[ -z "$control_module" ]]; then
+    echo "::error::missing the control module lambent.so" >&2
+    exit 1
+fi
+
+for program in "$(command -v lambent)" "$(command -v lambentctl)" "$control_module"; do
     # The output first, then grep: grep -q ends early, and under pipefail the
     # SIGPIPE of ldd would fail the pipeline.
-    libs="$(ldd "$path")"
+    libs="$(ldd "$program")"
     if grep 'not found' <<<"$libs"; then
         echo "::error::$program does not find a library that it links" >&2
         exit 1
