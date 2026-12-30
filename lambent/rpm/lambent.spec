@@ -168,6 +168,10 @@ that has wlr-layer-shell.
 # app.
 %dir %{_libdir}/phosphor-works
 %{_libdir}/phosphor-works/%{name}/
+# The settings pages of Lambent for Facet.
+%dir %{_libdir}/qt6/plugins/phosphor-works
+%dir %{_libdir}/qt6/plugins/phosphor-works/control
+%{_libdir}/qt6/plugins/phosphor-works/control/lambent.so
 # The shell tree, the decoration packs and the other data of the suite.
 %{_datadir}/phosphor-works/
 %{_datadir}/applications/org.phosphor_works.Lambent.desktop
