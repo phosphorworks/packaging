@@ -207,7 +207,7 @@ if ! grep -Fxq '/usr/share/phosphor-works/phosphor/facet-abi.txt' <<<"$files"; t
     echo "::error::phosphor package does not own /usr/share/phosphor-works/phosphor/facet-abi.txt" >&2
     exit 1
 fi
-if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/translations/phosphor-components_[^/]+\.qm$)' <<<"$files"; then
+if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/translations/phosphor-(components|settings)_[^/]+\.qm$)' <<<"$files"; then
     echo "::error::phosphor package owns files that belong to facet or phosphor-placement-settings" >&2
     exit 1
 fi

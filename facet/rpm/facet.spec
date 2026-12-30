@@ -237,6 +237,7 @@ done
 %dir %{_datadir}/phosphor-works/translations
 %{_datadir}/phosphor-works/translations/facet_*.qm
 %{_datadir}/phosphor-works/translations/phosphor-components_*.qm
+%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
 
 %files -n phosphor-placement-settings
 %license LICENSES/GPL-3.0-or-later.txt

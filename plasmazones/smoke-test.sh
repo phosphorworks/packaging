@@ -148,7 +148,7 @@ if (( ! has_bundled_settings )); then
         echo "::error::plasmazones package does not own /usr/share/phosphor-works/plasmazones/facet-abi.txt" >&2
         exit 1
     fi
-    if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/bin/plasmazones-settings$|/org\.phosphor_works\.Facet(\.desktop|\.metainfo\.xml|\.[^/]+)$|/translations/(facet|control-module-placement|phosphor-components)_[^/]+\.qm$)' <<<"$files"; then
+    if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/bin/plasmazones-settings$|/org\.phosphor_works\.Facet(\.desktop|\.metainfo\.xml|\.[^/]+)$|/translations/(facet|control-module-placement|phosphor-components|phosphor-settings)_[^/]+\.qm$)' <<<"$files"; then
         echo "::error::plasmazones 4.0 package owns files that belong to facet or phosphor-placement-settings" >&2
         exit 1
     fi

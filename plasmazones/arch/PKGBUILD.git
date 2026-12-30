@@ -124,9 +124,11 @@ package() {
 
     if [[ ! -f "$pkgname/settings/src/main.cpp" ]]; then
         # placement.so ships from Facet (phosphor-placement-settings), and
-        # phosphor-components_*.qm ships from Facet (which plasmazones requires).
+        # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
+        # (which plasmazones requires).
         rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+        rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
     fi
 
     # Install pacman hook to auto-refresh sycoca cache

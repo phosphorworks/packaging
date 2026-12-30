@@ -34,12 +34,13 @@ override_dh_auto_configure:
 override_dh_auto_test:
 
 # Drop placement.so (owned by phosphor-placement-settings) and
-# phosphor-components_*.qm (owned by facet), then verify phosphor.so run path
-# and the installed ABI manifest.
+# phosphor-components_*.qm and phosphor-settings_*.qm (owned by facet), then
+# verify phosphor.so run path and the installed ABI manifest.
 override_dh_auto_install:
 	dh_auto_install
 	rm -f "$(PHOSPHOR_ROOT)$(PHOSPHOR_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so"
 	rm -f "$(PHOSPHOR_ROOT)/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+	rm -f "$(PHOSPHOR_ROOT)/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
 	rmdir --ignore-fail-on-non-empty "$(PHOSPHOR_ROOT)/usr/share/phosphor-works/translations" 2>/dev/null || true
 	set -eu; \
 	so="$(PHOSPHOR_ROOT)$(PHOSPHOR_LIBDIR)/qt6/plugins/phosphor-works/control/phosphor.so"; \

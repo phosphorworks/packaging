@@ -40,8 +40,9 @@ override_dh_auto_test:
 # lib/$(DEB_HOST_MULTIARCH)/qt6/plugins/phosphor-works/control to
 # lib/$(DEB_HOST_MULTIARCH). A tree of the 3.6 line builds no control modules
 # (its settings app holds its pages), so the modules are checked only in a tree
-# that builds them. On 4.0+ (no settings/src/main.cpp), placement.so and
-# phosphor-components_*.qm ship from Facet and are removed here.
+# that builds them. On 4.0+ (no settings/src/main.cpp), placement.so,
+# phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet and are
+# removed here.
 PZ_ROOT = $(CURDIR)/debian/plasmazones
 PZ_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
 override_dh_auto_install:
@@ -50,6 +51,7 @@ override_dh_auto_install:
 	if [ ! -f settings/src/main.cpp ]; then \
 		rm -f "$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so"; \
 		rm -f "$(PZ_ROOT)/usr/share/phosphor-works/translations"/phosphor-components_*.qm; \
+		rm -f "$(PZ_ROOT)/usr/share/phosphor-works/translations"/phosphor-settings_*.qm; \
 	fi
 	set -eu; if [ -f settings/modules/plasmazones/CMakeLists.txt ]; then \
 		if [ -f settings/src/main.cpp ]; then \

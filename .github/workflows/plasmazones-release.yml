@@ -1587,6 +1587,7 @@ jobs:
               if [[ ! -f settings/src/main.cpp ]]; then
                   rm -f "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
                   rm -f "$PWD/AppDir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+                  rm -f "$PWD/AppDir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
               fi
               check="$(sed -n '/^_check_settings_modules() {$/,/^}$/p' packaging/arch/PKGBUILD)"
               [[ -n "$check" ]] || { echo "::error::packaging/arch/PKGBUILD has no _check_settings_modules"; exit 1; }
@@ -1837,6 +1838,7 @@ jobs:
               if [[ ! -f "$PWD/settings/src/main.cpp" ]]; then
                   rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
                   rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+                  rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
               fi
 
               # Install pacman hooks
