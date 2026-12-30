@@ -415,9 +415,11 @@ else
     test %{has_bundled_settings} = 0 ||
         { echo "Source0 has settings/src/main.cpp, but the unpacked tree has none." >&2; exit 1; }
     # placement.so ships from Facet (phosphor-placement-settings), and
-    # phosphor-components_*.qm ships from Facet (which plasmazones requires).
+    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
+    # (which plasmazones requires).
     rm -f %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
     rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
+    rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
 fi
 # The settings host loads control modules through its module catalog, and reads
 # translations and the placement host file at run time. A missing file shows as

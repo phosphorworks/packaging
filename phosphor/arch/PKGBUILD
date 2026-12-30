@@ -114,9 +114,11 @@ package() {
     # compiled-in third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
     # placement.so ships from Facet (phosphor-placement-settings), and
-    # phosphor-components_*.qm ships from Facet (which phosphor requires).
+    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
+    # (which phosphor requires).
     rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
     rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
     rmdir --ignore-fail-on-non-empty "$pkgdir/usr/share/phosphor-works/translations" 2>/dev/null || true
 
     local so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/phosphor.so"
