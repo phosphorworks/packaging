@@ -32,6 +32,7 @@ Build-Depends:
 # (DDC/CI).
  libpipewire-0.3-dev (>= 1.0.0),
  libpolkit-qt6-1-dev,
+ libpolkit-gobject-1-dev,
  libpam0g-dev,
  libddcutil-dev,
 Standards-Version: 4.7.0
