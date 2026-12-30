@@ -59,6 +59,7 @@ override_dh_auto_install:
 		/usr/share/phosphor-works/translations/facet_de.qm \
 		/usr/share/phosphor-works/translations/control-module-placement_de.qm \
 		/usr/share/phosphor-works/translations/phosphor-components_de.qm \
+		/usr/share/phosphor-works/translations/phosphor-settings_en.qm \
 		/usr/share/licenses/facet/GPL-3.0-or-later.txt \
 		/usr/share/licenses/facet/LGPL-2.1-or-later.txt \
 		/usr/share/licenses/facet/CC0-1.0.txt \
