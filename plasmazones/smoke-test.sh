@@ -148,7 +148,7 @@ if (( ! has_bundled_settings )); then
         echo "::error::plasmazones package does not own /usr/share/phosphor-works/plasmazones/facet-abi.txt" >&2
         exit 1
     fi
-    if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/bin/plasmazones-settings$|/org\.phosphor_works\.Facet(\.desktop|\.metainfo\.xml|\.[^/]+)$|/translations/(facet|control-module-placement|phosphor-components|phosphor-settings)_[^/]+\.qm$)' <<<"$files"; then
+    if grep -E '(/qt6/plugins/phosphor-works/control/placement(-(snapping|tiling|scrolling))?\.so$|/bin/plasmazones-settings$|/org\.phosphor_works\.Facet(\.desktop|\.metainfo\.xml|\.[^/]+)$|/translations/(facet|control-module-placement|phosphor-components|phosphor-settings)_[^/]+\.qm$)' <<<"$files"; then
         echo "::error::plasmazones 4.0 package owns files that belong to facet or phosphor-placement-settings" >&2
         exit 1
     fi
@@ -255,8 +255,8 @@ if (( ! has_bundled_settings )); then
             echo "::error::facet --check-pages exited with status $page_check_rc" >&2
             exit "$page_check_rc"
         fi
-        if grep -E 'refusing .*/control/(plasmazones|placement)\.so' <<<"$page_check_out"; then
-            echo "::error::facet refused placement.so or plasmazones.so during --check-pages" >&2
+        if grep -E 'refusing .*/control/(plasmazones|placement(-(snapping|tiling|scrolling))?)\.so' <<<"$page_check_out"; then
+            echo "::error::facet refused a placement or plasmazones control module during --check-pages" >&2
             exit 1
         fi
         summary_line="$(grep -E '^page-check: [0-9]+ QML files compiled, [0-9]+ pages shown, [0-9]+ module sections checked$' <<<"$page_check_out" || true)"

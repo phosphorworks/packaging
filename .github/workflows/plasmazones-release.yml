@@ -1585,7 +1585,10 @@ jobs:
           # recipes of a tree that carries its own (3.5.x) have no such check.
           if [[ "$PLASMAZONES_RECIPES" == "packaging" ]]; then
               if [[ ! -f settings/src/main.cpp ]]; then
-                  rm -f "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+                  rm -f "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control"/placement.so \
+                        "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control"/placement-snapping.so \
+                        "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control"/placement-tiling.so \
+                        "$PWD/AppDir/usr/lib/qt6/plugins/phosphor-works/control"/placement-scrolling.so
                   rm -f "$PWD/AppDir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
                   rm -f "$PWD/AppDir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
               fi
@@ -1836,7 +1839,10 @@ jobs:
               DESTDIR="$pkgdir" cmake --install build
 
               if [[ ! -f "$PWD/settings/src/main.cpp" ]]; then
-                  rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+                  rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control"/placement.so \
+                        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control"/placement-snapping.so \
+                        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control"/placement-tiling.so \
+                        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control"/placement-scrolling.so
                   rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
                   rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
               fi

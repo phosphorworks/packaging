@@ -139,10 +139,14 @@ placement, and shader effects.
 
 %install
 %cmake_install
-# placement.so ships from Facet (phosphor-placement-settings), and
-# phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
+# The placement control modules ship from Facet (phosphor-placement-settings),
+# and phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
 # (which phosphor requires).
-rm -f %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+rm -f \
+    %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so \
+    %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so \
+    %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-tiling.so \
+    %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-scrolling.so
 rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
 rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
 rmdir --ignore-fail-on-non-empty %{buildroot}%{_datadir}/phosphor-works/translations 2>/dev/null || :

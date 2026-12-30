@@ -96,7 +96,11 @@ package() {
     cp -a "$srcdir/plasmazones-linux-x86_64/usr" "$pkgdir/usr"
 
     if [[ -s "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt" ]]; then
-        rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+        rm -f \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-snapping.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-tiling.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
         _append_facet_depends "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt"

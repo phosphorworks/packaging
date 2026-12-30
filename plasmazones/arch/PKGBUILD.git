@@ -123,10 +123,14 @@ package() {
     DESTDIR="$pkgdir" cmake --install build
 
     if [[ ! -f "$pkgname/settings/src/main.cpp" ]]; then
-        # placement.so ships from Facet (phosphor-placement-settings), and
-        # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
-        # (which plasmazones requires).
-        rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+        # The placement control modules ship from Facet
+        # (phosphor-placement-settings), and phosphor-components_*.qm and
+        # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
+        rm -f \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-snapping.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-tiling.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
     fi
@@ -199,8 +203,10 @@ _check_settings_modules() {
         modules=(placement plasmazones)
     else
         modules=(plasmazones)
-        [[ ! -e $pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so ]] ||
-            { echo "unexpected placement.so (owned by phosphor-placement-settings)" >&2; return 1; }
+        for module in placement placement-snapping placement-tiling placement-scrolling; do
+            [[ ! -e $pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so ]] ||
+                { echo "unexpected $module.so (owned by phosphor-placement-settings)" >&2; return 1; }
+        done
     fi
     for module in "${modules[@]}"; do
         file="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so"

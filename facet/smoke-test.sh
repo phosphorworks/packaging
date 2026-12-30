@@ -5,8 +5,9 @@
 # Checks installed facet and phosphor-placement-settings packages:
 # - facet finds every library that it links, loads libPhosphorControl from its
 #   private directory, and links no engine or placement libraries;
-# - placement.so exists, has the $ORIGIN/../../../../phosphor-works/facet run
-#   path, and finds every library that it links;
+# - placement.so, placement-snapping.so, placement-tiling.so, and
+#   placement-scrolling.so exist, have the $ORIGIN/../../../../phosphor-works/facet
+#   run path, and find every library that they link;
 # - installed package metadata for facet and phosphor-placement-settings
 #   provides the exact facet-abi capabilities matching facet-abi.txt and
 #   placement-abi.txt;
@@ -41,42 +42,45 @@ if grep -E 'libPhosphor(Engine|Placement|SnapEngine|TileEngine|ScrollEngine|Tile
     exit 1
 fi
 
-placement_so=""
-for candidate in \
-    /usr/lib/qt6/plugins/phosphor-works/control/placement.so \
-    /usr/lib64/qt6/plugins/phosphor-works/control/placement.so \
-    /usr/lib/*/qt6/plugins/phosphor-works/control/placement.so; do
-    if [[ -f "$candidate" ]]; then
-        placement_so="$candidate"
-        break
+if ! command -v readelf >/dev/null; then
+    echo "::error::readelf is required to verify placement module run paths" >&2
+    exit 1
+fi
+
+for mod in placement placement-snapping placement-tiling placement-scrolling; do
+    placement_so=""
+    for candidate in \
+        "/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so" \
+        "/usr/lib64/qt6/plugins/phosphor-works/control/${mod}.so" \
+        /usr/lib/*/qt6/plugins/phosphor-works/control/"${mod}.so"; do
+        if [[ -f "$candidate" ]]; then
+            placement_so="$candidate"
+            break
+        fi
+    done
+    if [[ -z "$placement_so" ]]; then
+        echo "::error::missing installed control module ${mod}.so" >&2
+        exit 1
+    fi
+
+    placement_dyn="$(readelf -d "$placement_so")"
+    if ! grep -Eq 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' <<<"$placement_dyn"; then
+        echo "::error::$placement_so has wrong run path" >&2
+        echo "$placement_dyn" >&2
+        exit 1
+    fi
+
+    placement_libs="$(ldd "$placement_so")"
+    if grep 'not found' <<<"$placement_libs"; then
+        echo "::error::$placement_so does not find a library that it links" >&2
+        exit 1
+    fi
+    if ! grep -q '/phosphor-works/facet/libPhosphor' <<<"$placement_libs"; then
+        echo "::error::$placement_so loads no Phosphor library from the private directory of facet" >&2
+        echo "$placement_libs" >&2
+        exit 1
     fi
 done
-if [[ -z "$placement_so" ]]; then
-    echo "::error::missing installed control module placement.so" >&2
-    exit 1
-fi
-
-if ! command -v readelf >/dev/null; then
-    echo "::error::readelf is required to verify placement.so run path" >&2
-    exit 1
-fi
-placement_dyn="$(readelf -d "$placement_so")"
-if ! grep -Eq 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' <<<"$placement_dyn"; then
-    echo "::error::$placement_so has wrong run path" >&2
-    echo "$placement_dyn" >&2
-    exit 1
-fi
-
-placement_libs="$(ldd "$placement_so")"
-if grep 'not found' <<<"$placement_libs"; then
-    echo "::error::$placement_so does not find a library that it links" >&2
-    exit 1
-fi
-if ! grep -q '/phosphor-works/facet/libPhosphor' <<<"$placement_libs"; then
-    echo "::error::$placement_so loads no Phosphor library from the private directory of facet" >&2
-    echo "$placement_libs" >&2
-    exit 1
-fi
 
 for asset in \
     /usr/share/applications/org.phosphor_works.Facet.desktop \
@@ -256,7 +260,8 @@ cat > "$smoke_dir/data/phosphor-works/placement-hosts/facet-smoke-test.json" <<'
 }
 EOF
 
-env -u PHOSPHOR_WORKS_PLUGIN_PATH -u QT_PLUGIN_PATH -u QT_QUICK_CONTROLS_STYLE -u DBUS_SESSION_BUS_ADDRESS \
+set +e
+page_check_out="$(env -u PHOSPHOR_WORKS_PLUGIN_PATH -u QT_PLUGIN_PATH -u QT_QUICK_CONTROLS_STYLE -u DBUS_SESSION_BUS_ADDRESS \
     HOME="$smoke_dir/home" \
     XDG_CONFIG_HOME="$smoke_dir/config" \
     XDG_CACHE_HOME="$smoke_dir/cache" \
@@ -269,4 +274,29 @@ env -u PHOSPHOR_WORKS_PLUGIN_PATH -u QT_PLUGIN_PATH -u QT_QUICK_CONTROLS_STYLE -
     QT_QPA_PLATFORM=offscreen \
     QML_DISABLE_DISK_CACHE=1 \
     QT_FORCE_STDERR_LOGGING=1 \
-    facet --check-pages
+    facet --check-pages 2>&1)"
+page_check_rc=$?
+set -e
+printf '%s\n' "$page_check_out"
+if (( page_check_rc != 0 )); then
+    echo "::error::facet --check-pages exited with status $page_check_rc" >&2
+    exit "$page_check_rc"
+fi
+if grep -E 'refusing .*/control/placement(-(snapping|tiling|scrolling))?\.so' <<<"$page_check_out"; then
+    echo "::error::facet refused a placement control module during --check-pages" >&2
+    exit 1
+fi
+summary_line="$(grep -E '^page-check: [0-9]+ QML files compiled, [0-9]+ pages shown, [0-9]+ module sections checked$' <<<"$page_check_out" || true)"
+if [[ -z "$summary_line" ]]; then
+    echo "::error::facet --check-pages did not print its page-check summary line" >&2
+    exit 1
+fi
+shown_pages="$(sed -nE 's/^page-check: [0-9]+ QML files compiled, ([0-9]+) pages shown, [0-9]+ module sections checked$/\1/p' <<<"$summary_line")"
+if (( shown_pages < 20 )); then
+    echo "::error::expected at least 20 pages shown across placement modules, got ${shown_pages:-0}" >&2
+    exit 1
+fi
+if ! grep -Fxq 'page-check: passed' <<<"$page_check_out"; then
+    echo "::error::facet --check-pages did not report 'page-check: passed'" >&2
+    exit 1
+fi

@@ -207,7 +207,7 @@ if ! grep -Fxq '/usr/share/phosphor-works/phosphor/facet-abi.txt' <<<"$files"; t
     echo "::error::phosphor package does not own /usr/share/phosphor-works/phosphor/facet-abi.txt" >&2
     exit 1
 fi
-if grep -E '(/qt6/plugins/phosphor-works/control/placement\.so$|/translations/phosphor-(components|settings)_[^/]+\.qm$)' <<<"$files"; then
+if grep -E '(/qt6/plugins/phosphor-works/control/placement(-(snapping|tiling|scrolling))?\.so$|/translations/phosphor-(components|settings)_[^/]+\.qm$)' <<<"$files"; then
     echo "::error::phosphor package owns files that belong to facet or phosphor-placement-settings" >&2
     exit 1
 fi
@@ -247,8 +247,8 @@ if (( page_check_rc != 0 )); then
     echo "::error::facet --check-pages exited with status $page_check_rc" >&2
     exit "$page_check_rc"
 fi
-if grep -E 'refusing .*/control/(phosphor|placement)\.so' <<<"$page_check_out"; then
-    echo "::error::facet refused placement.so or phosphor.so during --check-pages" >&2
+if grep -E 'refusing .*/control/(phosphor|placement(-(snapping|tiling|scrolling))?)\.so' <<<"$page_check_out"; then
+    echo "::error::facet refused a placement or phosphor control module during --check-pages" >&2
     exit 1
 fi
 summary_line="$(grep -E '^page-check: [0-9]+ QML files compiled, [0-9]+ pages shown, [0-9]+ module sections checked$' <<<"$page_check_out" || true)"

@@ -47,11 +47,13 @@ override_dh_auto_install:
 		"$(FACET_STAGE)/usr/share/phosphor-works/layouts" \
 		"$(FACET_STAGE)/usr/share/phosphor-works/scrolling-templates"
 	set -eu; \
-	so="$(FACET_STAGE)$(FACET_LIBDIR)/qt6/plugins/phosphor-works/control/placement.so"; \
-	test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
-	dyn=$$(readelf -d "$$so"); \
-	printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null || \
-		{ echo "wrong run path: $$so" >&2; exit 1; }; \
+	for mod in placement placement-snapping placement-tiling placement-scrolling; do \
+		so="$(FACET_STAGE)$(FACET_LIBDIR)/qt6/plugins/phosphor-works/control/$$mod.so"; \
+		test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
+		dyn=$$(readelf -d "$$so"); \
+		printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null || \
+			{ echo "wrong run path: $$so" >&2; exit 1; }; \
+	done; \
 	for file in \
 		$(FACET_LIBDIR)/phosphor-works/facet/libPhosphorControl.so.0 \
 		/usr/share/phosphor-works/facet/facet-abi.txt \
