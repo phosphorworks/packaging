@@ -43,6 +43,7 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+ qml6-module-org-kde-desktop,
  qml6-module-org-kde-kirigami (>= 6.26.0),
  qml6-module-qtcore,
  qml6-module-qtqml-models,
@@ -57,8 +58,6 @@ Depends:
  qt6-svg-plugins,
  qt6-wayland (>= 6.11.0),
  hicolor-icon-theme,
-Recommends:
- qml6-module-org-kde-desktop,
 Provides:
  ${facet:AbiProvides},
 Breaks:
