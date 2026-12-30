@@ -113,10 +113,14 @@ package() {
     # files, shader packs, cursor themes, ABI manifest, and the notices of
     # compiled-in third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
-    # placement.so ships from Facet (phosphor-placement-settings), and
-    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
-    # (which phosphor requires).
-    rm -f "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+    # The placement control modules ship from Facet
+    # (phosphor-placement-settings), and phosphor-components_*.qm and
+    # phosphor-settings_*.qm ship from Facet (which phosphor requires).
+    rm -f \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-snapping.so" \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-tiling.so" \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
     rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
     rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
     rmdir --ignore-fail-on-non-empty "$pkgdir/usr/share/phosphor-works/translations" 2>/dev/null || true

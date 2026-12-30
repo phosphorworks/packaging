@@ -414,10 +414,14 @@ if [ -f "$pzsrc/settings/src/main.cpp" ]; then
 else
     test %{has_bundled_settings} = 0 ||
         { echo "Source0 has settings/src/main.cpp, but the unpacked tree has none." >&2; exit 1; }
-    # placement.so ships from Facet (phosphor-placement-settings), and
-    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
-    # (which plasmazones requires).
-    rm -f %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+    # The placement control modules ship from Facet
+    # (phosphor-placement-settings), and phosphor-components_*.qm and
+    # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
+    rm -f \
+        %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so \
+        %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so \
+        %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-tiling.so \
+        %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-scrolling.so
     rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
     rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
 fi
@@ -437,8 +441,10 @@ if [ -f "$pzsrc/settings/modules/plasmazones/CMakeLists.txt" ]; then
         modules="placement plasmazones"
     else
         modules="plasmazones"
-        test ! -e %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so ||
-            { echo "unexpected placement.so (owned by phosphor-placement-settings)" >&2; exit 1; }
+        for forbidden in placement placement-snapping placement-tiling placement-scrolling; do
+            test ! -e %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/${forbidden}.so ||
+                { echo "unexpected ${forbidden}.so (owned by phosphor-placement-settings)" >&2; exit 1; }
+        done
     fi
     for module in $modules; do
         so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/$module.so

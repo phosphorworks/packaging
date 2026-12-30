@@ -186,13 +186,16 @@ rm -rf \
     %{buildroot}%{_datadir}/phosphor-works/algorithms \
     %{buildroot}%{_datadir}/phosphor-works/layouts \
     %{buildroot}%{_datadir}/phosphor-works/scrolling-templates
-# placement.so loads through Facet's module catalog and reaches the private
-# libraries four levels up from %%{_libdir}/qt6/plugins/phosphor-works/control.
-so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so
-test -f "$so" || { echo "missing: $so" >&2; exit 1; }
-dyn=$(readelf -d "$so")
-printf '%%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
-    { echo "wrong run path: $so" >&2; exit 1; }
+# The placement control modules load through Facet's module catalog and reach
+# the private libraries four levels up from
+# %%{_libdir}/qt6/plugins/phosphor-works/control.
+for mod in placement placement-snapping placement-tiling placement-scrolling; do
+    so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/${mod}.so
+    test -f "$so" || { echo "missing: $so" >&2; exit 1; }
+    dyn=$(readelf -d "$so")
+    printf '%%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
+        { echo "wrong run path: $so" >&2; exit 1; }
+done
 
 for file in \
     %{_libdir}/phosphor-works/%{name}/libPhosphorControl.so.0 \
@@ -248,6 +251,9 @@ done
 %dir %{_libdir}/qt6/plugins/phosphor-works
 %dir %{_libdir}/qt6/plugins/phosphor-works/control
 %{_libdir}/qt6/plugins/phosphor-works/control/placement.so
+%{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so
+%{_libdir}/qt6/plugins/phosphor-works/control/placement-tiling.so
+%{_libdir}/qt6/plugins/phosphor-works/control/placement-scrolling.so
 %dir %{_datadir}/phosphor-works
 %dir %{_datadir}/phosphor-works/facet
 %{_datadir}/phosphor-works/facet/placement-abi.txt

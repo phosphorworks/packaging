@@ -168,8 +168,11 @@ package_phosphor-placement-settings() {
     rm -rf "$stage"
     DESTDIR="$stage" cmake --install build
 
-    install -Dm755 "$stage/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
-        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
+    local mod
+    for mod in placement placement-snapping placement-tiling placement-scrolling; do
+        install -Dm755 "$stage/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so" \
+            "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so"
+    done
     install -Dm644 "$stage/usr/share/phosphor-works/facet/placement-abi.txt" \
         "$pkgdir/usr/share/phosphor-works/facet/placement-abi.txt"
     install -dm755 "$pkgdir/usr/share/phosphor-works/translations"
@@ -181,12 +184,14 @@ package_phosphor-placement-settings() {
         "$pkgdir/usr/share/licenses/$pkgname/LGPL-2.1-or-later.txt"
     rm -rf "$stage"
 
-    local so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so"
-    [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
-    local dyn
-    dyn=$(readelf -d "$so")
-    printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
-        { echo "wrong run path: $so" >&2; return 1; }
+    local so dyn
+    for mod in placement placement-snapping placement-tiling placement-scrolling; do
+        so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so"
+        [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
+        dyn=$(readelf -d "$so")
+        printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
+            { echo "wrong run path: $so" >&2; return 1; }
+    done
     [[ -s $pkgdir/usr/share/phosphor-works/translations/control-module-placement_de.qm ]] ||
         { echo "missing: /usr/share/phosphor-works/translations/control-module-placement_de.qm" >&2; return 1; }
 
