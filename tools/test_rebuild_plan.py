@@ -14,6 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +30,7 @@ KWIN, QT = '6.7.4', '6.10.1'
 
 
 def everywhere(kwin=KWIN, qt=QT):
-    return {c: {'kwin': kwin, 'qt': qt} for c in CHANNELS}
+    return {c: {'kwin': kwin, 'qt': qt, 'qt-exact': qt} for c in CHANNELS}
 
 
 def baseline(kwin=KWIN, qt=QT):
@@ -59,14 +61,38 @@ class PlanTest(unittest.TestCase):
 
     def test_qt_minor_release_rebuilds_every_package_that_uses_qt(self):
         current = everywhere()
-        current['fedora-45']['qt'] = '6.11.0'
+        current['fedora-45'].update({'qt': '6.11.0', 'qt-exact': '6.11.0'})
         self.assertEqual(actions(self.run_plan(current)),
                          {'plasmazones': 'rebuild', 'lambent': 'build', 'afterglow': 'build', 'phosphor': 'build',
                           'mullion': 'build', 'lanthorn': 'build', 'facet': 'build'})
 
-    def test_qt_patch_release_is_no_rebuild(self):
-        current = everywhere(qt='6.10.2')
-        self.assertEqual(set(actions(self.run_plan(current)).values()), {'none'})
+    def test_qt_patch_release_builds_lambent_and_nothing_else(self):
+        result = self.run_plan(everywhere(qt='6.12.2'), baselines={'plasmazones': baseline(qt='6.12.1')},
+                               state=everywhere(qt='6.12.1'))
+        self.assertEqual(actions(result),
+                         {'plasmazones': 'none', 'lambent': 'build', 'afterglow': 'none', 'phosphor': 'none',
+                          'mullion': 'none', 'lanthorn': 'none', 'facet': 'none'})
+        self.assertEqual(result['packages']['lambent']['moved'],
+                         [{'channel': c, 'trigger': 'qt-exact', 'built': '6.12.1', 'current': '6.12.2'}
+                          for c in CHANNELS])
+        self.assertEqual(result['builds'],
+                         [{'workflow': 'app-packages.yml', 'input': 'apps', 'packages': ['lambent']}])
+
+    def test_each_build_workflow_starts_once_with_its_packages(self):
+        result = self.run_plan(everywhere(qt='6.11.0'))
+        self.assertEqual(result['builds'],
+                         [{'workflow': 'app-packages.yml', 'input': 'apps',
+                           'packages': ['lambent', 'phosphor', 'mullion', 'lanthorn', 'facet']},
+                          {'workflow': 'afterglow-release.yml', 'input': None, 'packages': ['afterglow']}])
+
+    def test_nothing_moved_starts_no_build(self):
+        self.assertEqual(self.run_plan(everywhere())['builds'], [])
+
+    def test_state_from_before_a_trigger_builds_nothing(self):
+        state = {c: {'kwin': KWIN, 'qt': QT} for c in CHANNELS}
+        result = self.run_plan(everywhere(), state=state)
+        self.assertEqual(set(actions(result).values()), {'none'})
+        self.assertEqual(result['state'], everywhere())
 
     def test_kwin_patch_release_is_a_rebuild(self):
         self.assertEqual(actions(self.run_plan(everywhere(kwin='6.7.4.1')))['plasmazones'], 'rebuild')
@@ -83,8 +109,8 @@ class PlanTest(unittest.TestCase):
         current = everywhere()
         del current['arch']
         result = self.run_plan(current, state=state)
-        self.assertEqual(result['state']['arch'], {'kwin': KWIN, 'qt': '6.9.0'})
-        self.assertEqual(result['state']['fedora-44'], {'kwin': KWIN, 'qt': QT})
+        self.assertEqual(result['state']['arch'], {'kwin': KWIN, 'qt': '6.9.0', 'qt-exact': '6.9.0'})
+        self.assertEqual(result['state']['fedora-44'], {'kwin': KWIN, 'qt': QT, 'qt-exact': QT})
 
     def test_release_without_qt_baseline_compares_kwin_only(self):
         old = {'plasmazones': {'kwin': baseline()['kwin']}}
@@ -125,9 +151,11 @@ class NormalizeTest(unittest.TestCase):
 
     def test_read_current_drops_unreadable_channel(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'arch.json').write_text(json.dumps({'kwin': '6.7.4-1', 'qt': '6.10.1-2'}))
+            (Path(d) / 'arch.json').write_text(
+                json.dumps({'kwin': '6.7.4-1', 'qt': '6.10.1-2', 'qt-exact': '6.10.1-2'}))
             (Path(d) / 'fedora-44.json').write_text(json.dumps({'kwin': '6.7.4', 'qt': ''}))
-            self.assertEqual(rp.read_current(d, GRAPH_DATA), {'arch': {'kwin': '6.7.4', 'qt': '6.10.1'}})
+            self.assertEqual(rp.read_current(d, GRAPH_DATA),
+                             {'arch': {'kwin': '6.7.4', 'qt': '6.10.1', 'qt-exact': '6.10.1'}})
 
 
 class GraphTest(unittest.TestCase):
@@ -146,6 +174,27 @@ class GraphTest(unittest.TestCase):
                             'packages: {app: {triggers: [glibc], build: {workflow: x.yml}}}\n')
             with self.assertRaises(SystemExit):
                 rp.load_graph(path)
+
+    def test_both_qt_triggers_read_the_same_version(self):
+        for name, channel in GRAPH_DATA['channels'].items():
+            self.assertEqual(channel['query']['qt'], channel['query']['qt-exact'], name)
+
+    def test_packages_that_share_a_workflow_need_its_input(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'graph.yml'
+            path.write_text('channels: {}\ntriggers: {qt: {compare: minor}}\npackages:\n'
+                            '  one: {triggers: [qt], build: {workflow: x.yml}}\n'
+                            '  two: {triggers: [qt], build: {workflow: x.yml}}\n')
+            with self.assertRaisesRegex(SystemExit, 'must name the same input'):
+                rp.load_graph(path)
+
+    def test_build_workflows_have_the_input_that_the_graph_names(self):
+        for name, package in GRAPH_DATA['packages'].items():
+            build = package.get('build') or {}
+            if build.get('input'):
+                workflow = yaml.safe_load((GRAPH.parent / '.github/workflows' / build['workflow']).read_text())
+                # YAML 1.1 reads the key "on" as true.
+                self.assertIn(build['input'], workflow[True]['workflow_dispatch']['inputs'], name)
 
     def test_channels_matrix_names_every_channel(self):
         self.assertEqual([c['channel'] for c in rp.channel_matrix(GRAPH_DATA)['include']], CHANNELS)

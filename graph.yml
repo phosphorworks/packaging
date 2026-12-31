@@ -15,6 +15,12 @@
 #   rebuild. KWin: the effect plugin of PlasmaZones holds the exact KWin
 #   version, so every change counts. Qt: the apps and the Phosphor libraries
 #   use Qt private APIs, so a new minor version (6.10 to 6.11) counts.
+#   Qt-exact: the same version of Qt, but every change counts (6.12.1 to
+#   6.12.2). Lambent reads a private member of a Qt class for a drag from
+#   another window. It refuses that drag when it runs with another Qt version
+#   than the one of its build. The package of Debian depends on the exact
+#   private ABI of Qt, so apt holds a Qt update back until the rebuild. The
+#   packages of Arch and Fedora do not hold a patch release back.
 # - A library is not probed. A library release reaches an app through a pin
 #   bump in the app, and that commit of the app builds the new package. The
 #   list here says which recipes a pin bump changes. tools/rebuild-plan.py
@@ -34,8 +40,9 @@ channels:
     query:
       kwin: |-
         pacman -Si kwin | sed -n 's/^Version *: *//p'
-      qt: |-
+      qt: &qt-arch |-
         pacman -Si qt6-base | sed -n 's/^Version *: *//p'
+      qt-exact: *qt-arch
   debian-unstable:
     image: debian:unstable
     refresh: |-
@@ -43,24 +50,27 @@ channels:
     query:
       kwin: |-
         apt-cache policy kwin-dev | sed -n 's/^  Candidate: *//p'
-      qt: |-
+      qt: &qt-debian |-
         apt-cache policy qt6-base-dev | sed -n 's/^  Candidate: *//p'
+      qt-exact: *qt-debian
   fedora-44:
     image: fedora:44
     refresh: "true"
     query:
       kwin: |-
         dnf -q repoquery --queryformat '%{version}\n' kwin | sort -V | tail -n 1
-      qt: |-
+      qt: &qt-fedora44 |-
         dnf -q repoquery --queryformat '%{version}\n' qt6-qtbase | sort -V | tail -n 1
+      qt-exact: *qt-fedora44
   fedora-45:
     image: fedora:45
     refresh: "true"
     query:
       kwin: |-
         dnf -q repoquery --queryformat '%{version}\n' kwin | sort -V | tail -n 1
-      qt: |-
+      qt: &qt-fedora45 |-
         dnf -q repoquery --queryformat '%{version}\n' qt6-qtbase | sort -V | tail -n 1
+      qt-exact: *qt-fedora45
   opensuse-tumbleweed:
     image: opensuse/tumbleweed:latest
     refresh: |-
@@ -68,14 +78,17 @@ channels:
     query:
       kwin: |-
         zypper -n info kwin6 | sed -n 's/^Version *: *//p'
-      qt: |-
+      qt: &qt-opensuse |-
         zypper -n info libQt6Core6 | sed -n 's/^Version *: *//p'
+      qt-exact: *qt-opensuse
 
 triggers:
   kwin:
     compare: full
   qt:
     compare: minor
+  qt-exact:
+    compare: full
 
 packages:
   plasmazones:
@@ -91,10 +104,15 @@ packages:
   lambent:
     repo: Lambent
     pins: cmake/LambentDependencies.cmake
-    triggers: [qt]
+    triggers: [qt-exact]
     libraries: [phosphor-libs, phosphor-components, phosphor-shell-libs, phosphor-shader-packs, branding]
+    # The first release: when "release" replaces "build", the baseline of the
+    # release workflow must record the full Qt version of each channel as
+    # "qt-exact". Without it, the watch has nothing to compare for Lambent. A
+    # channel that the baseline leaves out reads as moved in every run.
     build:
       workflow: app-packages.yml
+      input: apps
   afterglow:
     repo: Afterglow
     pins: cmake/AfterglowDependencies.cmake
@@ -109,6 +127,7 @@ packages:
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
     build:
       workflow: app-packages.yml
+      input: apps
   mullion:
     repo: Mullion
     pins: cmake/MullionDependencies.cmake
@@ -116,6 +135,7 @@ packages:
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
     build:
       workflow: app-packages.yml
+      input: apps
   lanthorn:
     repo: Lanthorn
     pins: cmake/LanthornDependencies.cmake
@@ -123,6 +143,7 @@ packages:
     libraries: [phosphor-libs, phosphor-components, phosphor-shell-libs, branding]
     build:
       workflow: app-packages.yml
+      input: apps
   facet:
     repo: Facet
     pins: cmake/FacetDependencies.cmake
@@ -130,3 +151,4 @@ packages:
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
     build:
       workflow: app-packages.yml
+      input: apps

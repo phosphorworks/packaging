@@ -24,7 +24,10 @@ Only the triggers that a package names count. It prints the plan as JSON:
 "notes": [...]}}, "unreadable": [...], "state": {...}}. "rebuild" is a package
 with releases, whose latest version the watch publishes again as the next
 package revision. "build" is a package with no
-release, whose recipes the watch builds. "state" is the state for the next
+release, whose recipes the watch builds. "builds" lists the build workflows to
+start, each one time: {"workflow": FILE, "input": NAME or null, "packages":
+[...]}. A workflow that builds several packages names in graph.yml the input
+that takes the list of the packages to build. "state" is the state for the next
 run: the versions read now, and the previous ones for a channel that could
 not be read.
 
@@ -73,6 +76,14 @@ def load_graph(path):
                 problems.append(f'package {name}: depends on {trigger}, which is no trigger')
         if ('release' in package) == ('build' in package):
             problems.append(f'package {name}: needs exactly one of release and build')
+    inputs = {}
+    for name, package in (graph.get('packages') or {}).items():
+        build = package.get('build')
+        if build:
+            inputs.setdefault(build['workflow'], []).append(build.get('input'))
+    for workflow, names in inputs.items():
+        if len(set(names)) > 1 or (len(names) > 1 and names[0] is None):
+            problems.append(f'workflow {workflow}: builds several packages, so each of them must name the same input')
     if problems:
         raise SystemExit('graph.yml: ' + '\n'.join(problems))
     return graph
@@ -135,6 +146,13 @@ def plan(graph, current, baselines, state):
         if moved:
             action = 'rebuild' if released else 'build'
         result['packages'][name] = {'action': action, 'moved': moved, 'notes': notes}
+    builds = {}
+    for name, package in graph['packages'].items():
+        if result['packages'][name]['action'] == 'build':
+            build = package['build']
+            entry = {'workflow': build['workflow'], 'input': build.get('input'), 'packages': []}
+            builds.setdefault(build['workflow'], entry)['packages'].append(name)
+    result['builds'] = list(builds.values())
     next_state = {c: dict(v) for c, v in (state or {}).items() if c in channels}
     next_state.update({c: dict(v) for c, v in current.items()})
     result['state'] = next_state

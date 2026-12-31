@@ -47,12 +47,19 @@ on:
   schedule:
     - cron: "0 5 * * 1"
   workflow_dispatch:
+    inputs:
+      apps:
+        description: 'The apps to build, with a space between two names (lambent phosphor). Empty: every app.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-packages-${{ github.ref }}
+  # A waiting run gives its place to a newer one of its group. The list of apps
+  # is in the name, so a run for one app never takes the place of a run for all.
+  group: app-packages-${{ github.ref }}-${{ inputs.apps }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -73,7 +80,38 @@ jobs:
       lanthorn_version: ${{ steps.pick.outputs.lanthorn_version }}
       facet_ref: ${{ steps.pick.outputs.facet_ref }}
       facet_version: ${{ steps.pick.outputs.facet_version }}
+      facet: ${{ steps.choose.outputs.facet }}
+      apps: ${{ steps.choose.outputs.apps }}
+      nix: ${{ steps.choose.outputs.nix }}
     steps:
+      # "apps" is the matrix of the package jobs, "nix" that of the Nix job.
+      # The Facet packages have jobs of their own, which run for Phosphor too,
+      # because its package installs with them.
+      - name: Choose the apps to build
+        id: choose
+        env:
+          APPS: ${{ inputs.apps }}
+        run: |
+          set -euo pipefail
+          all='[
+            {"app": "lambent", "repo": "Lambent", "pins": "cmake/LambentDependencies.cmake"},
+            {"app": "phosphor", "repo": "Phosphor", "pins": "cmake/PhosphorCompositorDependencies.cmake"},
+            {"app": "mullion", "repo": "Mullion", "pins": "cmake/MullionDependencies.cmake"},
+            {"app": "lanthorn", "repo": "Lanthorn", "pins": "cmake/LanthornDependencies.cmake"},
+            {"app": "facet", "repo": "Facet", "pins": "cmake/FacetDependencies.cmake"}
+          ]'
+          chosen="$(jq -c -n --argjson all "$all" --arg apps "${APPS:-}" '
+              [$apps | splits("\\s+") | select(. != "")] as $names
+              | ($names - [$all[].app]) as $unknown
+              | if ($unknown | length) > 0 then error("no app of this workflow: \($unknown | join(", "))")
+                elif ($names | length) == 0 then $all
+                else [$all[] | select(.app as $app | $names | index($app))] end')"
+          {
+              echo "nix=$chosen"
+              echo "apps=$(jq -c '[.[] | select(.app != "facet")]' <<< "$chosen")"
+              echo "facet=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor")' <<< "$chosen")"
+          } | tee -a "$GITHUB_OUTPUT"
+
       - name: Pick the commit and the version of each app
         id: pick
         env:
@@ -106,6 +144,7 @@ jobs:
   facet-deb:
     name: .deb (facet, Debian testing)
     needs: source
+    if: needs.source.outputs.facet == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -189,24 +228,16 @@ jobs:
   deb:
     name: .deb (${{ matrix.app }}, Debian testing)
     needs: [source, facet-deb]
+    # The Facet job is skipped when no chosen app needs it.
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
+      && contains(fromJSON('["success", "skipped"]'), needs.facet-deb.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: lambent
-            repo: Lambent
-            pins: cmake/LambentDependencies.cmake
-          - app: phosphor
-            repo: Phosphor
-            pins: cmake/PhosphorCompositorDependencies.cmake
-          - app: mullion
-            repo: Mullion
-            pins: cmake/MullionDependencies.cmake
-          - app: lanthorn
-            repo: Lanthorn
-            pins: cmake/LanthornDependencies.cmake
+        include: ${{ fromJSON(needs.source.outputs.apps) }}
     container:
       image: debian:testing
     env:
@@ -298,6 +329,7 @@ jobs:
   facet-rpm:
     name: .rpm (facet, Fedora 44)
     needs: source
+    if: needs.source.outputs.facet == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -374,20 +406,16 @@ jobs:
   rpm:
     name: .rpm (${{ matrix.app }}, Fedora 44)
     needs: [source, facet-rpm]
+    # The Facet job is skipped when no chosen app needs it.
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
+      && contains(fromJSON('["success", "skipped"]'), needs.facet-rpm.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: lambent
-            repo: Lambent
-          - app: phosphor
-            repo: Phosphor
-          - app: mullion
-            repo: Mullion
-          - app: lanthorn
-            repo: Lanthorn
+        include: ${{ fromJSON(needs.source.outputs.apps) }}
     container:
       image: fedora:44
     env:
@@ -477,6 +505,7 @@ jobs:
   facet-arch:
     name: .pkg.tar.zst (facet, Arch)
     needs: source
+    if: needs.source.outputs.facet == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -552,20 +581,16 @@ jobs:
   arch:
     name: .pkg.tar.zst (${{ matrix.app }}, Arch)
     needs: [source, facet-arch]
+    # The Facet job is skipped when no chosen app needs it.
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
+      && contains(fromJSON('["success", "skipped"]'), needs.facet-arch.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: lambent
-            repo: Lambent
-          - app: phosphor
-            repo: Phosphor
-          - app: mullion
-            repo: Mullion
-          - app: lanthorn
-            repo: Lanthorn
+        include: ${{ fromJSON(needs.source.outputs.apps) }}
     container:
       image: archlinux:latest
     env:
@@ -677,17 +702,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: lambent
-            repo: Lambent
-          - app: phosphor
-            repo: Phosphor
-          - app: mullion
-            repo: Mullion
-          - app: lanthorn
-            repo: Lanthorn
-          - app: facet
-            repo: Facet
+        include: ${{ fromJSON(needs.source.outputs.nix) }}
     env:
       REF: ${{ needs.source.outputs[format('{0}_ref', matrix.app)] }}
     steps:
