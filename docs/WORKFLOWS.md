@@ -19,6 +19,7 @@ for maintainers.
 | `.github/workflows/cache-cleanup.yml` | Deletes compiler caches that no release run restores |
 | `graph.yml` | Lists packages, channels, and KWin and Qt versions that each package depends on |
 | `tools/rebuild-plan.py`, `tools/test_rebuild_plan.py` | Computes the rebuild plan from `graph.yml`, probes and baselines, with its tests |
+| `tools/watch-state.py`, `tools/test_watch_state.py` | Reads the versions that the previous run of the rebuild watch saved, with its tests |
 | `tools/recipe-pins.py`, `tools/test_recipe_pins.py` | Writes the archives that an app tree pins into its recipes, with its tests |
 
 ## Release workflow
@@ -68,8 +69,20 @@ phosphor-works archives pinned by its app.
 | Run of `rebuild-watch.yml` | What it does |
 | --- | --- |
 | Schedule (every 6 hours), or `workflow_dispatch` with no input | For a released package (PlasmaZones) whose trigger moved, cuts `v<version>-r<N>` (or raises `pkgrel`) and starts the release workflow. For an unreleased package whose trigger moved, starts its build workflow for that package only (`app-packages.yml` for Lambent, Phosphor, Mullion, Lanthorn and Facet, `afterglow-release.yml` for Afterglow) and publishes nothing. |
-| `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the plan tests, probes channels, compares versions and prints the plan. Starts nothing. |
+| `pull_request` that changes the watch, `graph.yml`, `tools/rebuild-plan.py` or `tools/watch-state.py`, or `workflow_dispatch` with `dry_run` | Runs the plan tests, probes channels, compares versions and prints the plan. Starts nothing. |
 | `workflow_dispatch` with `publish` set to a package | Runs the same rebuild for that one package by hand when its trigger moved. |
+
+A run on the schedule or with no input saves the versions that it saw as the artifact `rebuild-watch-state`, which
+GitHub keeps for 90 days. It does so after it started the builds of the unreleased packages. The next run compares
+these packages with the newest artifact of a run on `main`:
+
+- When there is none, the run gives a warning and starts with the present versions.
+- When GitHub does not give it, the run fails. The next run tries again.
+- When its content is broken, each run fails and names the run that saved it. Delete that artifact, and the watch uses
+  the one before it.
+
+A run that fails there also rebuilds no released package. The same holds for a run that cannot start a build. It saves
+nothing, so the next run starts the build again.
 
 A rebuild republishes the latest version as a new package revision, so it needs no action from the owner. A new
 version (`vX.Y.Z`) releases only when the owner tags it.

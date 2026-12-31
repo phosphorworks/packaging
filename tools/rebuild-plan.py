@@ -124,9 +124,9 @@ def plan(graph, current, baselines, state):
                 notes.append('no earlier run of the watch, so nothing was compared')
         for trigger in package.get('triggers') or []:
             compare = graph['triggers'][trigger]['compare']
-            built_by_channel = built_of.get(trigger)
+            built_by_channel = built_of.get(trigger, None if released else {})
             if built_by_channel is None:
-                if released and name in baselines:
+                if name in baselines:
                     notes.append(f'the baseline records no {trigger} version, so {trigger} was not compared')
                 continue
             for channel in channels:
@@ -139,6 +139,8 @@ def plan(graph, current, baselines, state):
                         # A channel that the release did not record reads as moved, so the
                         # rebuild records it.
                         moved.append({'channel': channel, 'trigger': trigger, 'built': None, 'current': now})
+                    elif state:
+                        notes.append(f'no earlier {trigger} version for {channel}, so it was not compared')
                     continue
                 if now is None or not same(compare, built, now):
                     moved.append({'channel': channel, 'trigger': trigger, 'built': built, 'current': now})

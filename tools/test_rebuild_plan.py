@@ -66,6 +66,22 @@ class PlanTest(unittest.TestCase):
                          {'plasmazones': 'rebuild', 'lambent': 'build', 'afterglow': 'build', 'phosphor': 'build',
                           'mullion': 'build', 'lanthorn': 'build', 'facet': 'build'})
 
+    def test_a_channel_with_no_earlier_version_is_named(self):
+        state = everywhere()
+        del state['arch']
+        lambent = self.run_plan(everywhere(), state=state)['packages']['lambent']
+        self.assertEqual(lambent['action'], 'none')
+        self.assertEqual(lambent['notes'], ['no earlier qt-exact version for arch, so it was not compared'])
+
+    def test_a_trigger_with_no_earlier_version_is_named(self):
+        state = everywhere()
+        for versions in state.values():
+            del versions['qt-exact']
+        lambent = self.run_plan(everywhere(), state=state)['packages']['lambent']
+        self.assertEqual(lambent['action'], 'none')
+        self.assertEqual(lambent['notes'], [f'no earlier qt-exact version for {c}, so it was not compared'
+                                            for c in CHANNELS])
+
     def test_qt_patch_release_builds_lambent_and_nothing_else(self):
         result = self.run_plan(everywhere(qt='6.12.2'), baselines={'plasmazones': baseline(qt='6.12.1')},
                                state=everywhere(qt='6.12.1'))
