@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Checks an installed Afterglow package: each dynamic program and the control
-# module find every library that they link, the Phosphor libraries of afterglow
-# and of the module come from the private directory of Afterglow, aglow is
-# static, and afterglow starts and prints its version.
+# module find every library that they link, their Phosphor libraries come from
+# the private directory of Afterglow, aglow is static, and afterglow starts and
+# prints its version.
 # .github/workflows/afterglow-release.yml runs it after it installs the
 # package.
 
@@ -28,8 +28,16 @@ if [[ -z "$control_module" ]]; then
     exit 1
 fi
 
-afterglow="$(command -v afterglow)"
-for program in "$afterglow" "$(command -v aglow-mux)" "$control_module"; do
+programs=()
+for name in afterglow aglow-mux; do
+    if ! path="$(command -v "$name")"; then
+        echo "::error::missing the program $name" >&2
+        exit 1
+    fi
+    programs+=("$path")
+done
+
+for program in "${programs[@]}" "$control_module"; do
     # The output first, then grep: grep -q ends early, and under pipefail the
     # SIGPIPE of ldd would fail the pipeline.
     libs="$(ldd "$program")"
@@ -37,8 +45,11 @@ for program in "$afterglow" "$(command -v aglow-mux)" "$control_module"; do
         echo "::error::$program does not find a library that it links" >&2
         exit 1
     fi
-    if [[ "$program" != */aglow-mux ]] && ! grep -q '/phosphor-works/afterglow/libPhosphor' <<<"$libs"; then
-        echo "::error::$program loads no Phosphor library from the private directory of Afterglow" >&2
+    # Each one links Phosphor libraries, and all of them must be the private
+    # copies.
+    phosphor="$(grep 'libPhosphor' <<<"$libs" || true)"
+    if [[ -z "$phosphor" ]] || grep -v '=> [^ ]*/phosphor-works/afterglow/libPhosphor' <<<"$phosphor"; then
+        echo "::error::$program does not load its Phosphor libraries from the private directory of Afterglow" >&2
         echo "$libs" >&2
         exit 1
     fi
