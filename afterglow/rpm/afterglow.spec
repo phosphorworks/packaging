@@ -219,6 +219,10 @@ clipboard, also on remote hosts.
 # app.
 %dir %{_libdir}/phosphor-works
 %{_libdir}/phosphor-works/%{name}/
+# The settings pages of Afterglow for Facet.
+%dir %{_libdir}/qt6/plugins/phosphor-works
+%dir %{_libdir}/qt6/plugins/phosphor-works/control
+%{_libdir}/qt6/plugins/phosphor-works/control/afterglow.so
 # The shaders, themes, shell integration and the other data.
 %{_datadir}/phosphor-works/
 %{_datadir}/applications/org.phosphor_works.Afterglow.desktop
