@@ -54,7 +54,7 @@ repository is the only one that publishes it.
 | `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
 | `graph.yml` | Packages, channels, and KWin and Qt triggers for the rebuild watch |
 | `images/` | Container definitions (`arch/`, `fedora/`) for CI images |
-| `tools/` | `rebuild-plan.py`, `recipe-pins.py` and their unit tests, and `check-kf6-floor.sh` |
+| `tools/` | `rebuild-plan.py`, `watch-state.py`, `recipe-pins.py` and their unit tests, and `check-kf6-floor.sh` |
 | `docs/` | Detailed workflow, rebuild-watch and secret reference ([docs/WORKFLOWS.md](docs/WORKFLOWS.md)) |
 
 The Nix recipe and modules of each app stay in the app, beside the flake that imports them. The COPR

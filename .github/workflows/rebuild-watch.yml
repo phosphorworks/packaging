@@ -24,7 +24,9 @@
 # (kwin-baseline.json): the KWin and Qt versions per channel that the release
 # workflow built against. A package with no release has no baseline: its
 # recipes build from the default branch of its app, so the watch compares
-# with what its previous run saw, which it keeps in the Actions cache.
+# with what its previous run saw. A run that acts for these packages keeps that
+# as the artifact rebuild-watch-state for 90 days (tools/watch-state.py). With no
+# such artifact, the run warns and starts with the present versions.
 
 name: Rebuild watch
 
@@ -37,6 +39,8 @@ on:
       - graph.yml
       - tools/rebuild-plan.py
       - tools/test_rebuild_plan.py
+      - tools/watch-state.py
+      - tools/test_watch_state.py
   workflow_dispatch:
     inputs:
       dry_run:
@@ -73,7 +77,9 @@ jobs:
         run: python3 -m pip install --quiet pyyaml
 
       - name: Test the plan
-        run: python3 -I tools/test_rebuild_plan.py
+        run: |
+          python3 -I tools/test_rebuild_plan.py
+          python3 -I tools/test_watch_state.py
 
       - name: Read the channels and the packages
         id: read
@@ -197,7 +203,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # Starts the build and release workflows of this repository.
+      # Starts the build and release workflows of this repository, and reads
+      # the artifacts of earlier runs.
       actions: write
     env:
       # A pull request and a dry run only print the plan.
@@ -223,11 +230,11 @@ jobs:
         run: printf '%s\n' "$GRAPH" > graph.json
 
       - name: Restore what the previous run saw
-        uses: actions/cache/restore@v6
-        with:
-          path: state.json
-          key: rebuild-watch-state-${{ github.run_id }}
-          restore-keys: rebuild-watch-state-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I tools/watch-state.py --repo "$GITHUB_REPOSITORY" \
+              --workflow .github/workflows/rebuild-watch.yml --branch main --out state.json
 
       - name: Make the plan
         run: |
@@ -256,19 +263,6 @@ jobs:
               jq -r 'if (.unreadable | length) > 0 then "- Not read: \(.unreadable | join(", "))" else empty end' plan.json
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # A run with publish builds no package without a release. It saves
-      # nothing, so the next scheduled run still sees what moved for them.
-      - name: Keep what this run saw
-        if: env.ACT == 'true' && !inputs.publish
-        run: mv next-state.json state.json
-
-      - name: Save what this run saw
-        if: env.ACT == 'true' && !inputs.publish
-        uses: actions/cache/save@v6
-        with:
-          path: state.json
-          key: rebuild-watch-state-${{ github.run_id }}
-
       # A package with no release: build its recipes. Each build workflow
       # starts once, whatever number of its packages moved.
       - name: Build the packages that have no release
@@ -285,6 +279,24 @@ jobs:
               gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "${args[@]}"
               echo "- Started $workflow for $packages, which publishes nothing." >> "$GITHUB_STEP_SUMMARY"
           done 3< builds.tsv
+
+      # After the start of the builds: when one does not start, this run saves
+      # nothing, and the next one starts them again. A run with publish builds
+      # no package without a release. It saves nothing, so the next scheduled
+      # run still sees what moved for them.
+      - name: Keep what this run saw
+        if: env.ACT == 'true' && !inputs.publish
+        run: mv next-state.json state.json
+
+      - name: Save what this run saw
+        if: env.ACT == 'true' && !inputs.publish
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuild-watch-state
+          path: state.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
       # A package with releases whose trigger moved: publish its latest
       # version again as the next package revision. The checks are those of
