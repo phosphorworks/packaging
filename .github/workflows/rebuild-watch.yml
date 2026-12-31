@@ -275,13 +275,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for workflow in $(jq -r --slurpfile plan plan.json '
-                  [.packages | to_entries[] | select($plan[0].packages[.key].action == "build") | .value.build.workflow]
-                  | unique[]' graph.json); do
-              echo "Starting $workflow"
-              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
-              echo "- Started $workflow, which builds and publishes nothing." >> "$GITHUB_STEP_SUMMARY"
-          done
+          jq -r '.builds[] | [.workflow, .input // "-", (.packages | join(" "))] | @tsv' plan.json > builds.tsv
+          while IFS=$'\t' read -r workflow input packages <&3; do
+              args=()
+              [[ "$input" == "-" ]] || args=(-f "$input=$packages")
+              echo "Starting $workflow for $packages"
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "${args[@]}"
+              echo "- Started $workflow for $packages, which publishes nothing." >> "$GITHUB_STEP_SUMMARY"
+          done 3< builds.tsv
 
       # A package with releases whose trigger moved: publish its latest
       # version again as the next package revision. The checks are those of

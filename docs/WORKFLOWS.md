@@ -52,13 +52,22 @@ that the packages built against. The rebuild watch reads that file from the late
 counts as moved on any change because the KWin effect plugin holds the exact version. A Qt version counts as moved on
 a new minor version because the apps and libraries use Qt private APIs.
 
+Lambent uses the trigger `qt-exact` in place of `qt`. It counts each new Qt version, such as 6.12.1 to 6.12.2. Lambent
+reads a private member of a Qt class for a drag from another window. It refuses that drag when it runs with another Qt
+version than the one of its build. The Debian package depends on the exact private ABI of Qt, so Debian holds a Qt
+update back until the rebuild. The Arch and Fedora packages do not hold a patch release back. An exact dependency
+there would stop the system update of the user.
+
+When Lambent gets its first release, its baseline must record the full Qt version of each channel as `qt-exact`. A
+channel that the baseline leaves out reads as moved in every run.
+
 A package that does not depend on a trigger never rebuilds for it. A library is not a trigger because a library
 release reaches an app through a pin bump. The watch verifies that the `libraries` of each package match the
 phosphor-works archives pinned by its app.
 
 | Run of `rebuild-watch.yml` | What it does |
 | --- | --- |
-| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a released package (PlasmaZones) whose trigger moved, cuts `v<version>-r<N>` (or raises `pkgrel`) and starts the release workflow. For an unreleased package whose trigger moved, starts its build workflow (`app-packages.yml` for Lambent, Phosphor, Mullion, Lanthorn and Facet, `afterglow-release.yml` for Afterglow) and publishes nothing. |
+| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a released package (PlasmaZones) whose trigger moved, cuts `v<version>-r<N>` (or raises `pkgrel`) and starts the release workflow. For an unreleased package whose trigger moved, starts its build workflow for that package only (`app-packages.yml` for Lambent, Phosphor, Mullion, Lanthorn and Facet, `afterglow-release.yml` for Afterglow) and publishes nothing. |
 | `pull_request` that changes the watch, `graph.yml` or `tools/rebuild-plan.py`, or `workflow_dispatch` with `dry_run` | Runs the plan tests, probes channels, compares versions and prints the plan. Starts nothing. |
 | `workflow_dispatch` with `publish` set to a package | Runs the same rebuild for that one package by hand when its trigger moved. |
 
