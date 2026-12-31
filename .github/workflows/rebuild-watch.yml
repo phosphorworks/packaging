@@ -256,12 +256,14 @@ jobs:
               jq -r 'if (.unreadable | length) > 0 then "- Not read: \(.unreadable | join(", "))" else empty end' plan.json
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # A run with publish builds no package without a release. It saves
+      # nothing, so the next scheduled run still sees what moved for them.
       - name: Keep what this run saw
-        if: env.ACT == 'true'
+        if: env.ACT == 'true' && !inputs.publish
         run: mv next-state.json state.json
 
       - name: Save what this run saw
-        if: env.ACT == 'true'
+        if: env.ACT == 'true' && !inputs.publish
         uses: actions/cache/save@v6
         with:
           path: state.json
