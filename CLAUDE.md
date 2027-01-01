@@ -86,9 +86,10 @@ cp -a plasmazones /tmp/recipes && python3 tools/recipe-pins.py --source ../Plasm
 ```
 
 `afterglow-release.yml` mirrors `plasmazones-release.yml` for Afterglow (Debian testing/unstable, Fedora 44, openSUSE
-Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging checks). A pull request touching it or
-`afterglow/`, or a `workflow_dispatch` with `build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and
-publishes nothing.
+Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging checks). A pull request touching it,
+`facet-packages.yml`, `tools/recipe-pins.py`, `afterglow/` or `facet/`, or a `workflow_dispatch` with
+`build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and publishes nothing. It also builds the
+packages of Facet for the smoke tests. A real release stops unless the AUR and OBS have the newest release of Facet.
 
 `app-packages.yml` builds the recipes of Lambent, Phosphor, Mullion, Lanthorn and Facet on Debian testing, Fedora 44
 and Arch. Each job builds from the app's default branch, or from the matching branch in a change set. It installs each
@@ -140,3 +141,7 @@ PyYAML).
   catalogs. The 3.6 line builds no control modules, so recipes check them only when
   `settings/modules/plasmazones/CMakeLists.txt` exists. The CI Arch build and release tarball run
   `_check_settings_modules` from `arch/PKGBUILD`, and `PKGBUILD.bin` copies the checked tarball.
+- Lambent and Afterglow also require `facet`, and every `facet-abi` capability read from
+  `share/phosphor-works/<app>/facet-abi.txt`. They do not require `phosphor-placement-settings`. Each recipe fails when
+  the ABI manifest is missing or has a line that it cannot read. The code that reads the manifest is the same in each
+  recipe of a format, so change it in all of them.
