@@ -27,6 +27,8 @@ Build-Depends:
  libwayland-dev,
  libxkbcommon-dev,
  libvulkan-dev,
+# phosphor-service-files writes zip archives with libarchive.
+ libarchive-dev (>= 3.6),
 # The service libraries of phosphor-shell-libs: audio (PipeWire), the
 # PolicyKit agent, the lock screen (PAM) and external-display brightness
 # (DDC/CI).

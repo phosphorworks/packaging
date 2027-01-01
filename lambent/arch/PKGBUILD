@@ -28,6 +28,7 @@ depends=(
     'kirigami'
     'wayland'
     'libxkbcommon'
+    'libarchive'
     'libpipewire'
     'polkit-qt6'
     'pam'
