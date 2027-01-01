@@ -8,7 +8,7 @@
 # nothing. It sets pkgver to the version in Facet's project() call and puts the
 # source tarball next to this file, so makepkg does not download the tag.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 
 pkgbase=facet
 pkgname=('facet' 'phosphor-placement-settings')
@@ -28,7 +28,6 @@ makedepends=(
     'qt6-svg'
     'qt6-tools'
     'qt6-wayland'
-    'kirigami'
     'wayland'
     'wayland-protocols'
     'vulkan-headers'
@@ -104,10 +103,6 @@ package_facet() {
         'qt6-shadertools'
         'qt6-svg'
         'qt6-wayland'
-        'kirigami'
-        # The pages that still use Kirigami are hard to read with the Fusion
-        # style, which Facet takes when this one is not installed.
-        'qqc2-desktop-style'
         'libpipewire'
         'hicolor-icon-theme'
     )

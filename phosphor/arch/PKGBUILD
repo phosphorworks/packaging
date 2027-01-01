@@ -8,7 +8,7 @@
 # to the version in Phosphor's project() call and puts the source tarball next
 # to this file, so makepkg does not download the tag.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 
 pkgname=phosphor
 pkgver=0.0.0
@@ -25,7 +25,6 @@ depends=(
     'qt6-shadertools'
     'qt6-svg'
     'qt6-wayland'
-    'kirigami'
     'wayland'
     'libdrm'
     'systemd-libs'

@@ -7,7 +7,7 @@
 # packaging repository builds this recipe from Phosphor's default branch, sets
 # Version to the version in Phosphor's project() call, and publishes nothing.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 
 Name:           phosphor
 Version:        0.0.0
@@ -55,7 +55,6 @@ BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qtwayland-devel
-BuildRequires:  kf6-kirigami-devel >= 6.26.0
 BuildRequires:  pkgconfig(wayland-server) >= 1.22
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
 BuildRequires:  pkgconfig(wayland-protocols) >= 1.37
@@ -82,7 +81,6 @@ Requires:       phosphor-placement-settings
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
-Requires:       kf6-kirigami >= 6.26.0
 Requires:       vulkan-loader
 Recommends:     mesa-vulkan-drivers
 Recommends:     xorg-x11-server-Xwayland
