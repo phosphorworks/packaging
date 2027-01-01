@@ -252,22 +252,22 @@ jobs:
         id: facet
         env:
           HEAD_REF: ${{ github.head_ref }}
+          TAG_TO_BUILD: ${{ github.event.inputs.build_only == 'true' && github.event.inputs.tag || '' }}
           WARM: ${{ needs.gate.outputs.warm }}
         run: |
           set -euo pipefail
           url=https://github.com/phosphorworks/Facet
           ref=HEAD
-          if [[ "$WARM" != "true" ]]; then
-              ref="$(git ls-remote --tags --refs --sort=-version:refname "$url" 'v[0-9]*' \
+          if [[ "$WARM" != "true" || -n "${TAG_TO_BUILD:-}" ]]; then
+              # A release, and a build of a tag that publishes nothing, take the newest release of Facet.
+              tag="$(git ls-remote --tags --refs --sort=-version:refname "$url" 'v[0-9]*' \
                   | sed -n -E 's#^[0-9a-f]+[[:space:]]+(refs/tags/v[0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sed -n 1p)"
-              if [[ -z "$ref" ]]; then
+              if [[ -n "$tag" ]]; then
+                  ref="$tag"
+              elif [[ "$WARM" == "true" ]]; then
+                  echo "::warning::Facet has no release, so this build takes its default branch. A real release stops here."
+              else
                   echo "::error::Facet has no release, and the packages of Afterglow require it"
-                  exit 1
-              fi
-              aur="$(curl -fsSL --retry 3 --retry-delay 5 'https://aur.archlinux.org/rpc/v5/info?arg%5B%5D=facet' | jq .resultcount)"
-              obs="$(curl -sSL --retry 3 --retry-delay 5 -o /dev/null -w '%{http_code}' 'https://api.opensuse.org/public/source/home:fuddlesworth/facet')"
-              if [[ "$aur" != 1 || "$obs" != 200 ]]; then
-                  echo "::error::facet is not in the AUR (results: $aur) or not in OBS (status: $obs), and the packages of Afterglow require it"
                   exit 1
               fi
           elif [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
@@ -279,6 +279,17 @@ jobs:
           version="$(curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/phosphorworks/Facet/$sha/CMakeLists.txt" \
               | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | sed -n 1p)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in Facet at $sha"; exit 1; }
+          if [[ "$WARM" != "true" ]]; then
+              # The packages require the ABI of this Facet, so users must be able to install this version of it.
+              aur="$(curl -fsSL --retry 3 --retry-delay 5 'https://aur.archlinux.org/rpc/v5/info?arg%5B%5D=facet' \
+                  | jq -r '.results[0].Version // "none"' | sed -E 's/^[0-9]+://; s/-[^-]*$//')"
+              spec="$(curl -fsSL --retry 3 --retry-delay 5 'https://api.opensuse.org/public/source/home:fuddlesworth/facet/facet.spec' || true)"
+              obs="$(sed -n -E 's/^Version:[[:space:]]*([^[:space:]]+).*/\1/p' <<<"$spec" | sed -n 1p)"
+              if [[ "$aur" != "$version" || "$obs" != "$version" ]]; then
+                  echo "::error::the packages of Afterglow require facet $version, but the AUR has $aur and OBS has ${obs:-none}"
+                  exit 1
+              fi
+          fi
           echo "ref=$sha" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Facet: $version at $sha ($ref)"
