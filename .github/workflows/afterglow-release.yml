@@ -24,7 +24,8 @@
 # afterglow requires facet and the exact facet-abi of its build. The facet job
 # builds that Facet for each target, so that the packages install for their
 # smoke test. It publishes none of it. A real release takes the newest tag of
-# Facet and stops when there is none, because nobody could install the packages.
+# Facet. It stops when there is none, or when the AUR or OBS has no facet,
+# because nobody could install the packages.
 #
 # Real releases publish the GitHub release on phosphorworks/Afterglow using
 # RELEASE_TAG_TOKEN, the source package `afterglow` to AUR, and RPM/Debian/Arch
@@ -261,6 +262,12 @@ jobs:
                   | sed -n -E 's#^[0-9a-f]+[[:space:]]+(refs/tags/v[0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sed -n 1p)"
               if [[ -z "$ref" ]]; then
                   echo "::error::Facet has no release, and the packages of Afterglow require it"
+                  exit 1
+              fi
+              aur="$(curl -fsSL --retry 3 --retry-delay 5 'https://aur.archlinux.org/rpc/v5/info?arg%5B%5D=facet' | jq .resultcount)"
+              obs="$(curl -sSL --retry 3 --retry-delay 5 -o /dev/null -w '%{http_code}' 'https://api.opensuse.org/public/source/home:fuddlesworth/facet')"
+              if [[ "$aur" != 1 || "$obs" != 200 ]]; then
+                  echo "::error::facet is not in the AUR (results: $aur) or not in OBS (status: $obs), and the packages of Afterglow require it"
                   exit 1
               fi
           elif [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then

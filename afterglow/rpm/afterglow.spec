@@ -235,11 +235,6 @@ clipboard, also on remote hosts.
 
 %install
 %cmake_install
-# phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet, which
-# afterglow requires.
-rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
-rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
-rmdir --ignore-fail-on-non-empty %{buildroot}%{_datadir}/phosphor-works/translations 2>/dev/null || :
 test -s %{buildroot}%{_datadir}/phosphor-works/afterglow/facet-abi.txt ||
     { echo "missing: %{_datadir}/phosphor-works/afterglow/facet-abi.txt" >&2; exit 1; }
 

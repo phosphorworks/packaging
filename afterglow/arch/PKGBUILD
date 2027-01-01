@@ -117,11 +117,6 @@ package() {
     # layer-shell plugin in /usr/lib/phosphor-works/afterglow, and the notices
     # of the code that the programs compile in, in /usr/share/licenses.
     DESTDIR="$pkgdir" cmake --install build
-    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet,
-    # which afterglow requires.
-    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
-    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
-    rmdir --ignore-fail-on-non-empty "$pkgdir/usr/share/phosphor-works/translations" 2>/dev/null || true
 
     _append_abi_depends "$pkgdir/usr/share/phosphor-works/afterglow/facet-abi.txt"
 }

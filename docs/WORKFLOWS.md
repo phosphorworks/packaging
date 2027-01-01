@@ -15,6 +15,7 @@ for maintainers.
 | `.github/workflows/rebuild-watch.yml` | Finds packages whose KWin or Qt trigger moved, and rebuilds them |
 | `.github/workflows/plasmazones-recipes.yml` | Checks the recipes against PlasmaZones |
 | `.github/workflows/app-packages.yml` | Builds the packages of Lambent, Phosphor, Mullion, Lanthorn and Facet and publishes nothing |
+| `.github/workflows/facet-packages.yml` | Builds the packages of Facet for `app-packages.yml` and `afterglow-release.yml`, which install them next to the packages of the apps. Publishes nothing |
 | `.github/workflows/ci-images.yml` | Builds and publishes the CI container images from `images/` |
 | `.github/workflows/cache-cleanup.yml` | Deletes compiler caches that no release run restores |
 | `graph.yml` | Lists packages, channels, and KWin and Qt versions that each package depends on |
