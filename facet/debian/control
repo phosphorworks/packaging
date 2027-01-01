@@ -5,7 +5,7 @@
 # no release yet: .github/workflows/app-packages.yml of the packaging repository
 # builds it on Debian testing and publishes nothing.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 Source: facet
 Section: x11
 Priority: optional
@@ -25,7 +25,6 @@ Build-Depends:
  qt6-tools-dev,
  qt6-wayland-dev (>= 6.11.0),
  qt6-wayland-private-dev (>= 6.11.0),
- libkirigami-dev (>= 6.26.0) | libkf6kirigami-dev (>= 6.26.0),
  libwayland-dev (>= 1.22),
  wayland-protocols (>= 1.37),
  libvulkan-dev,
@@ -43,8 +42,6 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
- qml6-module-org-kde-desktop,
- qml6-module-org-kde-kirigami (>= 6.26.0),
  qml6-module-qtcore,
  qml6-module-qtqml-models,
  qml6-module-qtquick,

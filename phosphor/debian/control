@@ -5,7 +5,7 @@
 # .github/workflows/app-packages.yml of the packaging repository builds it on
 # Debian testing and publishes nothing.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 Source: phosphor
 Section: x11
 Priority: optional
@@ -23,7 +23,6 @@ Build-Depends:
  qt6-svg-dev,
  qt6-wayland-dev (>= 6.11.0),
  qt6-wayland-private-dev (>= 6.11.0),
- libkirigami-dev (>= 6.26.0),
  libwayland-dev (>= 1.22),
  wayland-protocols (>= 1.37),
  libdrm-dev (>= 2.4.100),
@@ -54,7 +53,6 @@ Depends:
  phosphor-placement-settings,
  ${facet:AbiDepends},
  libvulkan1,
- qml6-module-org-kde-kirigami (>= 6.26.0),
  qml6-module-qtquick,
  qml6-module-qtquick-controls,
  qml6-module-qtquick-layouts,

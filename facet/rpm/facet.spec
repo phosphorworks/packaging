@@ -7,7 +7,7 @@
 # repository builds this recipe from Facet's default branch, sets Version to
 # the version in Facet's project() call, and publishes nothing.
 #
-# Requires Qt 6.11 and KF6 6.26.
+# Requires Qt 6.11.
 
 Name:           facet
 Version:        0.0.0
@@ -56,7 +56,6 @@ BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
-BuildRequires:  kf6-kirigami-devel >= 6.26.0
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
 BuildRequires:  pkgconfig(wayland-protocols) >= 1.37
 BuildRequires:  vulkan-headers
@@ -72,45 +71,18 @@ Requires:       qt6-qtdeclarative
 Requires:       qt6-qtshadertools
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland >= 6.11.0
-Requires:       kf6-kirigami >= 6.26.0
-# The pages that still use Kirigami are hard to read with the Fusion style,
-# which Facet takes when this one is not installed.
-Requires:       kf6-qqc2-desktop-style
 Requires:       hicolor-icon-theme
 # Desktop file, metainfo, icons and translations move here from PlasmaZones 3.7.
 Conflicts:      plasmazones < 4.0
 
-# Spec-local dependency generators (colon-separated):
-#
-# 1. kf6floor: requires the KDE Frameworks version of the build for each
-#    libKF6* and libKirigami* library linked by ELF files, because KDE
-#    Frameworks libraries carry no symbol versions. Checked in CI by
-#    tools/check-kf6-floor.sh.
-#
-# 2. facetabi: reads the installed ABI manifests under
-#    %{_datadir}/phosphor-works/facet/ and emits exact
-#    `facet-abi(<kebab-repo>) = <digest>` Provides so app packages can require
-#    the exact header digest that AbiStamp verifies at run time.
-#    placement-abi.txt emits only phosphor-engine-libs because facet already
-#    provides phosphor-libs and phosphor-placement-settings requires the exact
-#    same version of facet.
-%global _local_file_attrs kf6floor:facetabi
-%global __kf6floor_magic ^(setuid,? )?(setgid,? )?(sticky )?ELF (32|64)-bit.*$
-%global __kf6floor_exclude_path ^/usr/lib/debug/
-%define __kf6floor_requires /bin/sh -c '\
-    while read -r file; do objdump -p "$file"; done |\
-    while read -r tag lib; do\
-        case "$tag $lib" in "NEEDED libKF6"* | "NEEDED libKirigami"*) echo "$lib";; esac\
-    done | sort -u |\
-    while read -r lib; do\
-        if dep=$(rpm -qf --qf "%%{NAME}%{?_isa} >= %%|EPOCH?{%%{EPOCH}:}:{}|%%{VERSION} " "%{_libdir}/$lib"); then\
-            echo "$dep"\
-        else\
-            echo "kf6floor: no package owns %{_libdir}/$lib" >&2\
-            echo "!no-package-owns-%{_libdir}/$lib"\
-        fi\
-    done'
-
+# This spec-local dependency generator reads the installed ABI manifests under
+# %%{_datadir}/phosphor-works/facet/ and emits
+# `facet-abi(<kebab-repo>) = <digest>` Provides. App packages then require the
+# exact header digest that AbiStamp checks at run time.
+# placement-abi.txt emits only phosphor-engine-libs because facet already
+# provides phosphor-libs and phosphor-placement-settings requires the exact
+# same version of facet.
+%global _local_file_attrs facetabi
 %global __facetabi_path ^%{_datadir}/phosphor-works/facet/(facet|placement)-abi\.txt$
 %define __facetabi_provides /bin/sh -c '\
     while read -r file; do\
