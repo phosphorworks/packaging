@@ -55,6 +55,9 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+ ${facet:AbiDepends},
+# The settings app, which shows the pages of Afterglow.
+ facet,
  qml6-module-qtquick,
  qml6-module-qtquick-controls,
  qml6-module-qtquick-layouts,
