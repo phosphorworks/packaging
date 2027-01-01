@@ -23,9 +23,10 @@
 #
 # afterglow requires facet and the exact facet-abi of its build. The facet job
 # builds that Facet for each target, so that the packages install for their
-# smoke test. It publishes none of it. A real release takes the newest tag of
-# Facet. It stops when there is none, or when the AUR or OBS has no facet,
-# because nobody could install the packages.
+# smoke test. It publishes none of it. A real release, and a build_only run of
+# a tag, take the newest tag of Facet. A real release stops when there is none,
+# or when the AUR or OBS does not have that version, because nobody could
+# install the packages.
 #
 # Real releases publish the GitHub release on phosphorworks/Afterglow using
 # RELEASE_TAG_TOKEN, the source package `afterglow` to AUR, and RPM/Debian/Arch
@@ -279,6 +280,10 @@ jobs:
           version="$(curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/phosphorworks/Facet/$sha/CMakeLists.txt" \
               | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | sed -n 1p)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in Facet at $sha"; exit 1; }
+          if [[ "$ref" == refs/tags/* && "$ref" != "refs/tags/v$version" ]]; then
+              echo "::error::the tag ${ref#refs/tags/} of Facet has the project() version $version"
+              exit 1
+          fi
           if [[ "$WARM" != "true" ]]; then
               # The packages require the ABI of this Facet, so users must be able to install this version of it.
               aur="$(curl -fsSL --retry 3 --retry-delay 5 'https://aur.archlinux.org/rpc/v5/info?arg%5B%5D=facet' \
