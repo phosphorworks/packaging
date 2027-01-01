@@ -61,6 +61,8 @@ BuildRequires:  kf6-kirigami-devel >= 6.26.0
 BuildRequires:  wayland-devel
 BuildRequires:  libxkbcommon-devel
 BuildRequires:  vulkan-headers
+# phosphor-service-files writes zip archives with libarchive.
+BuildRequires:  pkgconfig(libarchive) >= 3.6
 # The service libraries of phosphor-shell-libs: audio (PipeWire), the
 # PolicyKit agent, the lock screen (PAM) and external-display brightness
 # (DDC/CI).
@@ -80,6 +82,9 @@ Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
 Requires:       kf6-kirigami >= 6.26.0
 Requires:       hicolor-icon-theme
+# phosphor-service-files reads the type of a file from this database. Qt on
+# Arch and Debian requires it already.
+Requires:       shared-mime-info
 
 # The KDE Frameworks floor of the build. Each KDE Frameworks release adds API,
 # and its libraries have no symbol versions. Thus the soname requirements also
