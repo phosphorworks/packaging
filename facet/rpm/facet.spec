@@ -44,11 +44,35 @@ Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  cmake >= 3.25
+%if 0%{?suse_version}
+BuildRequires:  ninja
+%else
 BuildRequires:  ninja-build
+%endif
 BuildRequires:  gcc-c++
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  extra-cmake-modules >= 6.26.0
 BuildRequires:  pkgconfig(wayland-scanner)
+%if 0%{?suse_version}
+BuildRequires:  cmake(Qt6Core) >= 6.11.0
+BuildRequires:  cmake(Qt6Concurrent)
+BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Gui)
+BuildRequires:  cmake(Qt6LinguistTools)
+BuildRequires:  cmake(Qt6Qml)
+BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(Qt6QuickControls2)
+BuildRequires:  cmake(Qt6ShaderTools)
+BuildRequires:  cmake(Qt6ShaderToolsPrivate)
+BuildRequires:  cmake(Qt6WaylandClient)
+BuildRequires:  cmake(Qt6WaylandClientPrivate)
+BuildRequires:  cmake(Qt6Widgets)
+BuildRequires:  qt6-core-private-devel
+BuildRequires:  qt6-gui-private-devel
+BuildRequires:  qt6-quick-private-devel
+BuildRequires:  qt6-svg-devel
+BuildRequires:  vulkan-devel
+%else
 BuildRequires:  qt6-qtbase-devel >= 6.11.0
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
@@ -56,9 +80,10 @@ BuildRequires:  qt6-qtshadertools-devel
 BuildRequires:  qt6-qtsvg-devel
 BuildRequires:  qt6-qttools-devel
 BuildRequires:  qt6-qtwayland-devel
+BuildRequires:  vulkan-headers
+%endif
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
 BuildRequires:  pkgconfig(wayland-protocols) >= 1.37
-BuildRequires:  vulkan-headers
 # Native PipeWire audio capture for phosphor-audio, compiled in-tree with
 # phosphor-libs and embedded for placement.so.
 BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
@@ -66,11 +91,17 @@ BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.0.0
 # rpm finds the shared libraries (including libpipewire-0.3) from the sonames.
 # The QML modules and Qt plugins are loaded at run time, so no soname autoreq
 # names them.
+%if 0%{?suse_version}
+Requires:       qt6-declarative-imports
+Requires:       libQt6Svg6
+Requires:       qt6-wayland
+%else
 Requires:       qt6-qtbase >= 6.11.0
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtshadertools
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland >= 6.11.0
+%endif
 Requires:       hicolor-icon-theme
 # Desktop file, metainfo, icons and translations move here from PlasmaZones 3.7.
 Conflicts:      plasmazones < 4.0
@@ -140,6 +171,9 @@ compatible phosphor-works placement hosts such as PlasmaZones and Phosphor.
 %autosetup -n Facet-%{version}
 
 %build
+%if 0%{?suse_version}
+%define __builder ninja
+%endif
 # No %%check: the CI of Facet runs the test suite, and the Nix package runs it
 # in its sandbox.
 %cmake \
