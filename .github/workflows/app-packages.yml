@@ -87,8 +87,8 @@ jobs:
       nix: ${{ steps.choose.outputs.nix }}
     steps:
       # "apps" is the matrix of the package jobs, "nix" that of the Nix job.
-      # The Facet packages have jobs of their own, which run for Phosphor too,
-      # because its package installs with them.
+      # The Facet packages have jobs of their own, which run for Phosphor and
+      # Lambent too, because their packages install with them.
       - name: Choose the apps to build
         id: choose
         env:
@@ -155,10 +155,10 @@ jobs:
   deb:
     name: .deb (${{ matrix.app }}, Debian testing)
     needs: [source, facet]
-    # The Facet job is skipped when no chosen app needs it.
+    # These jobs run when the Facet job was skipped, because no chosen app needs
+    # it, and when it failed. Then only the apps that need Facet fail.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -256,10 +256,10 @@ jobs:
   rpm:
     name: .rpm (${{ matrix.app }}, Fedora 44)
     needs: [source, facet]
-    # The Facet job is skipped when no chosen app needs it.
+    # These jobs run when the Facet job was skipped, because no chosen app needs
+    # it, and when it failed. Then only the apps that need Facet fail.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -355,10 +355,10 @@ jobs:
   arch:
     name: .pkg.tar.zst (${{ matrix.app }}, Arch)
     needs: [source, facet]
-    # The Facet job is skipped when no chosen app needs it.
+    # These jobs run when the Facet job was skipped, because no chosen app needs
+    # it, and when it failed. Then only the apps that need Facet fail.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

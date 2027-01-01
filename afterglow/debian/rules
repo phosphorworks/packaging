@@ -30,13 +30,6 @@ override_dh_auto_configure:
 # tests. The CI of Afterglow runs it.
 override_dh_auto_test:
 
-# Drop phosphor-components_*.qm and phosphor-settings_*.qm. Facet owns them.
-override_dh_auto_install:
-	dh_auto_install
-	rm -f "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations"/phosphor-components_*.qm
-	rm -f "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
-	rmdir --ignore-fail-on-non-empty "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations" 2>/dev/null || true
-
 # Read the installed ABI manifest and pass exact facet-abi-<repo>-<digest>
 # virtual package dependencies to dpkg-gencontrol.
 override_dh_gencontrol:
