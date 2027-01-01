@@ -46,6 +46,9 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+ ${facet:AbiDepends},
+# The settings app, which shows the pages of Lambent.
+ facet,
  qml6-module-org-kde-kirigami (>= 6.26.0),
  qml6-module-qtquick,
  qml6-module-qtquick-controls,

@@ -71,6 +71,8 @@ BuildRequires:  pam-devel
 BuildRequires:  pkgconfig(ddcutil)
 BuildRequires:  systemd-rpm-macros
 
+# The settings app, which shows the pages of Lambent.
+Requires:       facet
 # rpm finds the shared libraries from the sonames. The QML modules are not
 # libraries that the executables link.
 Requires:       qt6-qtdeclarative
@@ -105,7 +107,7 @@ Requires:       hicolor-icon-theme
 # library give two requirements on one line, which rpm reads correctly. The
 # generator is a %%define, because a %%global expands the escaped query format
 # too early.
-%global _local_file_attrs kf6floor
+%global _local_file_attrs kf6floor:facetabi
 %global __kf6floor_magic ^(setuid,? )?(setgid,? )?(sticky )?ELF (32|64)-bit.*$
 %global __kf6floor_exclude_path ^/usr/lib/debug/
 %define __kf6floor_requires /bin/sh -c '\
@@ -119,6 +121,36 @@ Requires:       hicolor-icon-theme
         else\
             echo "kf6floor: no package owns %{_libdir}/$lib" >&2\
             echo "!no-package-owns-%{_libdir}/$lib"\
+        fi\
+    done'
+
+# Spec-local dependency generator: reads the installed ABI manifest at
+# %%{_datadir}/phosphor-works/lambent/facet-abi.txt and emits exact
+# `facet-abi(<kebab-repo>) = <digest>` Requires so lambent installs only
+# alongside a Facet build matching the header digests that AbiStamp verifies at
+# run time.
+%global __facetabi_path ^%{_datadir}/phosphor-works/lambent/facet-abi\.txt$
+%define __facetabi_requires /bin/sh -c '\
+    while read -r file; do\
+        emitted=0\
+        while read -r repo ver digest extra || [ -n "$repo" ]; do\
+            [ -n "$repo" ] || continue\
+            norm=$(printf "%%s" "$repo" | sed -E "s/([a-z0-9])([A-Z])/\\1-\\2/g; s/([A-Z]+)([A-Z][a-z])/\\1-\\2/g" | tr "[:upper:]" "[:lower:]")\
+            if [ -n "$extra" ]; then\
+                echo "facetabi: malformed line in $file: $repo $ver $digest $extra" >&2\
+                echo "!bad-facet-abi-$norm"\
+                continue\
+            fi\
+            case "$digest" in\
+                [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;\
+                *) echo "facetabi: bad digest in $file: $repo $ver $digest" >&2; echo "!bad-facet-abi-$norm"; continue ;;\
+            esac\
+            echo "facet-abi($norm) = $digest"\
+            emitted=1\
+        done < "$file"\
+        if [ "$emitted" -eq 0 ]; then\
+            echo "facetabi: no capability emitted from $file" >&2\
+            echo "!empty-facet-abi"\
         fi\
     done'
 
@@ -142,6 +174,13 @@ that has wlr-layer-shell.
 
 %install
 %cmake_install
+# phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet, which
+# lambent requires.
+rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
+rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
+rmdir --ignore-fail-on-non-empty %{buildroot}%{_datadir}/phosphor-works/translations 2>/dev/null || :
+test -s %{buildroot}%{_datadir}/phosphor-works/lambent/facet-abi.txt ||
+    { echo "missing: %{_datadir}/phosphor-works/lambent/facet-abi.txt" >&2; exit 1; }
 
 %post
 %systemd_user_post lambent.service

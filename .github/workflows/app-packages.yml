@@ -31,6 +31,7 @@ on:
       - mullion/**
       - lanthorn/**
       - facet/**
+      - .github/workflows/facet-packages.yml
       - tools/recipe-pins.py
   push:
     branches: [main]
@@ -41,6 +42,7 @@ on:
       - mullion/**
       - lanthorn/**
       - facet/**
+      - .github/workflows/facet-packages.yml
       - tools/recipe-pins.py
   # The apps move their pins on their default branch. A weekly build shows a
   # recipe that no longer matches the app.
@@ -109,7 +111,7 @@ jobs:
           {
               echo "nix=$chosen"
               echo "apps=$(jq -c '[.[] | select(.app != "facet")]' <<< "$chosen")"
-              echo "facet=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor")' <<< "$chosen")"
+              echo "facet=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor" or .app == "lambent")' <<< "$chosen")"
           } | tee -a "$GITHUB_OUTPUT"
 
       - name: Pick the commit and the version of each app
@@ -135,103 +137,28 @@ jobs:
               echo "$app: $version at $sha ($ref)"
           done
 
+  # Build facet and phosphor-placement-settings first so apps with control
+  # modules (phosphor, lambent) install and smoke-test against the matching
+  # facet-abi packages before facet is published in distro repositories.
+  facet:
+    name: facet
+    needs: source
+    if: needs.source.outputs.facet == 'true'
+    uses: ./.github/workflows/facet-packages.yml
+    with:
+      ref: ${{ needs.source.outputs.facet_ref }}
+      version: ${{ needs.source.outputs.facet_version }}
+
   # ═══════════════════════════════════════════════════════════════════════════
   # Debian
   # ═══════════════════════════════════════════════════════════════════════════
-  # Build facet and phosphor-placement-settings first so apps with control
-  # modules (phosphor) install and smoke-test against the matching facet-abi
-  # packages before facet is published in distro repositories.
-  facet-deb:
-    name: .deb (facet, Debian testing)
-    needs: source
-    if: needs.source.outputs.facet == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    container:
-      image: debian:testing
-    env:
-      REF: ${{ needs.source.outputs.facet_ref }}
-      VERSION: ${{ needs.source.outputs.facet_version }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Install the prerequisites
-        run: |
-          set -euo pipefail
-          apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates dpkg-dev fakeroot
-
-      - name: Check out Facet
-        uses: actions/checkout@v7
-        with:
-          repository: phosphorworks/Facet
-          ref: ${{ env.REF }}
-
-      - name: Check out the recipes
-        uses: actions/checkout@v7
-        with:
-          path: .packaging
-          sparse-checkout: facet
-
-      - name: Put the recipes in the source tree
-        run: |
-          set -euo pipefail
-          rm -rf packaging debian
-          cp -a .packaging/facet packaging
-          rm -rf .packaging
-          ln -s packaging/debian debian
-
-      - name: Install the build dependencies from debian/control
-        run: |
-          set -euo pipefail
-          apt-get build-dep -y --no-install-recommends ./
-
-      # debian/rules gives packaging/deps to CMake as PHOSPHOR_DEPS_ARCHIVES.
-      - name: Fetch the pinned archives
-        run: cmake -DPHOSPHOR_DEPS_FETCH="$PWD/packaging/deps" -P cmake/FacetDependencies.cmake
-
-      - name: Set the version
-        run: |
-          set -euo pipefail
-          sed -i "1s/^facet ([^)]*)/facet ($VERSION-1)/" debian/changelog
-          head -n 1 debian/changelog
-
-      - name: Build the package
-        run: |
-          set -euo pipefail
-          dpkg-buildpackage -us -uc -b
-          mkdir -p dist
-          mv ../*.deb dist/
-          ls -l dist
-
-      - name: Install the package and start the program
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          pkgs=()
-          for pkg in ./dist/*.deb; do
-              [[ "$pkg" == *-dbgsym_*.deb ]] && continue
-              pkgs+=("$pkg")
-          done
-          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .deb packages found in dist/"; exit 1; }
-          apt-get install -y --no-install-recommends "${pkgs[@]}"
-          bash packaging/smoke-test.sh
-
-      - name: Upload the package
-        uses: actions/upload-artifact@v7
-        with:
-          name: facet-deb-debian-testing
-          path: dist/*.deb
-          retention-days: 7
-
   deb:
     name: .deb (${{ matrix.app }}, Debian testing)
-    needs: [source, facet-deb]
+    needs: [source, facet]
     # The Facet job is skipped when no chosen app needs it.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet-deb.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -297,7 +224,7 @@ jobs:
           ls -l dist
 
       - name: Download Facet packages for control module smoke test
-        if: matrix.app == 'phosphor'
+        if: contains(fromJSON('["phosphor", "lambent"]'), matrix.app)
         uses: actions/download-artifact@v8
         with:
           name: facet-deb-debian-testing
@@ -326,90 +253,13 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # Fedora
   # ═══════════════════════════════════════════════════════════════════════════
-  facet-rpm:
-    name: .rpm (facet, Fedora 44)
-    needs: source
-    if: needs.source.outputs.facet == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    container:
-      image: fedora:44
-    env:
-      REF: ${{ needs.source.outputs.facet_ref }}
-      VERSION: ${{ needs.source.outputs.facet_version }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Install the prerequisites
-        run: dnf install -y git rpm-build rpmdevtools 'dnf-command(builddep)' python3
-
-      - name: Check out Facet
-        uses: actions/checkout@v7
-        with:
-          repository: phosphorworks/Facet
-          ref: ${{ env.REF }}
-          path: Facet-${{ env.VERSION }}
-
-      - name: Check out the recipes
-        uses: actions/checkout@v7
-        with:
-          path: .packaging
-          sparse-checkout: |
-            facet
-            tools
-
-      - name: Prepare the sources
-        run: |
-          set -euo pipefail
-          rpmdev-setuptree
-          spec="$HOME/rpmbuild/SPECS/facet.spec"
-          cp .packaging/facet/rpm/facet.spec "$spec"
-          python3 .packaging/tools/recipe-pins.py --source "Facet-$VERSION" "$spec"
-          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
-          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/facet-$VERSION.tar.gz" "Facet-$VERSION"
-          spectool -g -R "$spec"
-          ls -l "$HOME/rpmbuild/SOURCES"
-
-      - name: Install the build dependencies from the spec
-        run: dnf builddep -y "$HOME/rpmbuild/SPECS/facet.spec"
-
-      - name: Build the package
-        run: |
-          set -euo pipefail
-          rpmbuild -bb "$HOME/rpmbuild/SPECS/facet.spec"
-          mkdir -p dist
-          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
-          ls -l dist
-          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
-
-      - name: Install the package and start the program
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          pkgs=()
-          for pkg in ./dist/*.rpm; do
-              [[ "$pkg" == *-debuginfo-*.rpm || "$pkg" == *-debugsource-*.rpm ]] && continue
-              pkgs+=("$pkg")
-          done
-          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .rpm packages found in dist/"; exit 1; }
-          dnf install -y "${pkgs[@]}"
-          bash .packaging/facet/smoke-test.sh
-
-      - name: Upload the package
-        uses: actions/upload-artifact@v7
-        with:
-          name: facet-rpm-fedora-44
-          path: dist/*.rpm
-          retention-days: 7
-
   rpm:
     name: .rpm (${{ matrix.app }}, Fedora 44)
-    needs: [source, facet-rpm]
+    needs: [source, facet]
     # The Facet job is skipped when no chosen app needs it.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet-rpm.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -473,7 +323,7 @@ jobs:
           sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
 
       - name: Download Facet packages for control module smoke test
-        if: matrix.app == 'phosphor'
+        if: contains(fromJSON('["phosphor", "lambent"]'), matrix.app)
         uses: actions/download-artifact@v8
         with:
           name: facet-rpm-fedora-44
@@ -502,89 +352,13 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # Arch
   # ═══════════════════════════════════════════════════════════════════════════
-  facet-arch:
-    name: .pkg.tar.zst (facet, Arch)
-    needs: source
-    if: needs.source.outputs.facet == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    container:
-      image: archlinux:latest
-    env:
-      REF: ${{ needs.source.outputs.facet_ref }}
-      VERSION: ${{ needs.source.outputs.facet_version }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Install the prerequisites
-        run: |
-          set -euo pipefail
-          pacman -Syu --noconfirm --needed base-devel git sudo python
-          useradd -m builder
-          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
-
-      - name: Check out Facet
-        uses: actions/checkout@v7
-        with:
-          repository: phosphorworks/Facet
-          ref: ${{ env.REF }}
-          path: Facet-${{ env.VERSION }}
-
-      - name: Check out the recipes
-        uses: actions/checkout@v7
-        with:
-          path: .packaging
-          sparse-checkout: |
-            facet
-            tools
-
-      - name: Prepare the PKGBUILD
-        run: |
-          set -euo pipefail
-          mkdir build
-          cp -a .packaging/facet/arch/. build/
-          python3 .packaging/tools/recipe-pins.py --source "Facet-$VERSION" build/PKGBUILD
-          sed -i "s/^pkgver=.*/pkgver=$VERSION/" build/PKGBUILD
-          tar --exclude=.git -czf "build/facet-$VERSION.tar.gz" "Facet-$VERSION"
-          chown -R builder:builder build
-
-      - name: Build the package
-        run: |
-          set -euo pipefail
-          cd build
-          su builder -c "makepkg -s --noconfirm"
-          mkdir -p ../dist
-          mv ./*.pkg.tar.zst ../dist/
-          ls -l ../dist
-
-      - name: Install the package and start the program
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          pkgs=()
-          for pkg in dist/*.pkg.tar.zst; do
-              [[ "$pkg" == *-debug-[0-9]*.pkg.tar.zst ]] && continue
-              pkgs+=("$pkg")
-          done
-          (( ${#pkgs[@]} > 0 )) || { echo "::error::no Arch packages found in dist/"; exit 1; }
-          pacman -U --noconfirm "${pkgs[@]}"
-          bash .packaging/facet/smoke-test.sh
-
-      - name: Upload the package
-        uses: actions/upload-artifact@v7
-        with:
-          name: facet-arch
-          path: dist/*.pkg.tar.zst
-          retention-days: 7
-
   arch:
     name: .pkg.tar.zst (${{ matrix.app }}, Arch)
-    needs: [source, facet-arch]
+    needs: [source, facet]
     # The Facet job is skipped when no chosen app needs it.
     if: >-
       !cancelled() && needs.source.result == 'success' && needs.source.outputs.apps != '[]'
-      && contains(fromJSON('["success", "skipped"]'), needs.facet-arch.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.facet.result)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -638,7 +412,7 @@ jobs:
           chown -R builder:builder build
 
       - name: Download Facet packages for control module build and smoke test
-        if: matrix.app == 'phosphor'
+        if: contains(fromJSON('["phosphor", "lambent"]'), matrix.app)
         uses: actions/download-artifact@v8
         with:
           name: facet-arch
@@ -648,7 +422,7 @@ jobs:
       # staged facet and phosphor-placement-settings packages first so makepkg
       # finds them before facet is published in Arch repositories.
       - name: Install Facet packages before makepkg
-        if: matrix.app == 'phosphor'
+        if: contains(fromJSON('["phosphor", "lambent"]'), matrix.app)
         run: |
           set -euo pipefail
           shopt -s nullglob

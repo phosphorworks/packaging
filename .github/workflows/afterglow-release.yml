@@ -10,7 +10,8 @@
 # tools/recipe-pins.py before building.
 #
 # Dry runs:
-#   - Pull requests touching this workflow, afterglow/**, or tools/recipe-pins.py
+#   - Pull requests touching this workflow, afterglow/**, facet/**,
+#     facet-packages.yml, or tools/recipe-pins.py
 #   - Manual workflow_dispatch with build_only=true (tag optional; defaults to main)
 #   - Manual workflow_dispatch with warm_cache=true (or with no tag)
 #   - Weekly schedule (warms compiler caches)
@@ -19,6 +20,11 @@
 # release notes, changelog/DSC/PKGBUILD staging checks) up to "Show what the
 # release would upload", skipping "Create Release", `publish-aur`, and
 # `publish-obs`.
+#
+# afterglow requires facet and the exact facet-abi of its build. The facet job
+# builds that Facet for each target, so that the packages install for their
+# smoke test. It publishes none of it. A real release takes the newest tag of
+# Facet and stops when there is none, because nobody could install the packages.
 #
 # Real releases publish the GitHub release on phosphorworks/Afterglow using
 # RELEASE_TAG_TOKEN, the source package `afterglow` to AUR, and RPM/Debian/Arch
@@ -34,7 +40,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/afterglow-release.yml
+      - .github/workflows/facet-packages.yml
       - afterglow/**
+      - facet/**
       - tools/recipe-pins.py
   workflow_dispatch:
     inputs:
@@ -121,6 +129,8 @@ jobs:
       is_prerelease: ${{ steps.version.outputs.is_prerelease }}
       pkgrel: ${{ steps.version.outputs.pkgrel }}
       release_tag: ${{ steps.version.outputs.release_tag }}
+      facet_ref: ${{ steps.facet.outputs.ref }}
+      facet_version: ${{ steps.facet.outputs.version }}
       warm: ${{ needs.gate.outputs.warm }}
       dry_run: ${{ needs.gate.outputs.dry_run }}
     steps:
@@ -237,12 +247,54 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Releasing Afterglow $RELEASE_TAG (version=$VERSION, pkgrel=$PKGREL, prerelease=$IS_PRE)"
 
+      - name: Pick the Facet that the packages require
+        id: facet
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          WARM: ${{ needs.gate.outputs.warm }}
+        run: |
+          set -euo pipefail
+          url=https://github.com/phosphorworks/Facet
+          ref=HEAD
+          if [[ "$WARM" != "true" ]]; then
+              ref="$(git ls-remote --tags --refs --sort=-version:refname "$url" 'v[0-9]*' \
+                  | sed -n -E 's#^[0-9a-f]+[[:space:]]+(refs/tags/v[0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sed -n 1p)"
+              if [[ -z "$ref" ]]; then
+                  echo "::error::Facet has no release, and the packages of Afterglow require it"
+                  exit 1
+              fi
+          elif [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
+              ref="refs/heads/$HEAD_REF"
+          fi
+          # An annotated tag has its commit in the line that ends with ^{}.
+          sha="$(git ls-remote "$url" "$ref" "$ref^{}" | awk 'END { print $1 }')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit for $ref of Facet"; exit 1; }
+          version="$(curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/phosphorworks/Facet/$sha/CMakeLists.txt" \
+              | sed -n -E 's/^project\([A-Za-z]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | sed -n 1p)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no project() version in Facet at $sha"; exit 1; }
+          echo "ref=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Facet: $version at $sha ($ref)"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Facet, which the packages require
+  # ═══════════════════════════════════════════════════════════════════════════
+  facet:
+    name: facet
+    needs: version
+    uses: ./.github/workflows/facet-packages.yml
+    with:
+      ref: ${{ needs.version.outputs.facet_ref }}
+      version: ${{ needs.version.outputs.facet_version }}
+      debian: '["testing", "unstable"]'
+      opensuse: true
+
   # ═══════════════════════════════════════════════════════════════════════════
   # Debian (testing and unstable)
   # ═══════════════════════════════════════════════════════════════════════════
   build-deb:
     name: Build .deb (Debian ${{ matrix.suite }})
-    needs: version
+    needs: [version, facet]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -360,10 +412,16 @@ jobs:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Download the Facet packages
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-deb-debian-${{ matrix.suite }}
+          path: facet-dist
+
       - name: Install and smoke-test package
         run: |
           set -euo pipefail
-          apt-get install -y --no-install-recommends ./dist/afterglow_*.deb
+          apt-get install -y --no-install-recommends ./dist/afterglow_*.deb ./facet-dist/facet_*.deb
           bash packaging/smoke-test.sh
 
       - name: Upload .deb artifact
@@ -387,7 +445,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   build-rpm:
     name: Build .rpm (Fedora ${{ matrix.fedora }})
-    needs: version
+    needs: [version, facet]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -482,12 +540,18 @@ jobs:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Download the Facet packages
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-rpm-fedora-${{ matrix.fedora }}
+          path: facet-dist
+
       - name: Install and smoke-test package
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          dnf install -y "./dist/afterglow-$VERSION"-*.x86_64.rpm
+          dnf install -y "./dist/afterglow-$VERSION"-*.x86_64.rpm ./facet-dist/facet-[0-9]*.rpm
           bash .packaging/afterglow/smoke-test.sh
 
       - name: Upload .rpm artifact
@@ -511,7 +575,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   build-rpm-opensuse:
     name: Build .rpm (openSUSE Tumbleweed)
-    needs: version
+    needs: [version, facet]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -655,12 +719,18 @@ jobs:
             "$HOME"/rpmbuild/SRPMS/*.src.rpm \
             "./dist/afterglow-$VERSION"-*.x86_64.rpm
 
+      - name: Download the Facet packages
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-rpm-opensuse-tumbleweed
+          path: facet-dist
+
       - name: Install and smoke-test package
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/afterglow-$VERSION"-*.x86_64.rpm
+          zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/afterglow-$VERSION"-*.x86_64.rpm ./facet-dist/facet-[0-9]*.rpm
           bash .packaging/afterglow/smoke-test.sh
 
       - name: Upload .rpm artifact
@@ -684,7 +754,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   build-arch:
     name: Build .pkg.tar.zst (Arch)
-    needs: version
+    needs: [version, facet]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -742,6 +812,16 @@ jobs:
           path: /var/cache/afterglow-ccache
           key: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-afterglow-${{ env.CCACHE_FLAVOR }}-
+
+      - name: Download the Facet packages
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-arch
+          path: facet-dist
+
+      # makepkg -s looks for each package in depends before it builds.
+      - name: Install Facet before makepkg
+        run: pacman -U --noconfirm facet-dist/facet-[0-9]*.pkg.tar.zst
 
       - name: Build Arch package
         run: |
@@ -850,9 +930,11 @@ jobs:
           python3 .packaging/tools/recipe-pins.py packaging
           rm -rf .packaging
 
+      # Not the packages of Facet, which this workflow does not publish.
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: "{afterglow,qt-baseline}-*"
           path: artifacts
 
       - name: List artifacts

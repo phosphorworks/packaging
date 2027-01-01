@@ -6,6 +6,8 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
+AFTERGLOW_ROOT = $(CURDIR)/debian/afterglow
+
 %:
 	dh $@ --buildsystem=cmake+ninja
 
@@ -27,3 +29,34 @@ override_dh_auto_configure:
 # The test suite needs a Wayland display and a Vulkan driver for a part of its
 # tests. The CI of Afterglow runs it.
 override_dh_auto_test:
+
+# Drop phosphor-components_*.qm and phosphor-settings_*.qm. Facet owns them.
+override_dh_auto_install:
+	dh_auto_install
+	rm -f "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+	rm -f "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
+	rmdir --ignore-fail-on-non-empty "$(AFTERGLOW_ROOT)/usr/share/phosphor-works/translations" 2>/dev/null || true
+
+# Read the installed ABI manifest and pass exact facet-abi-<repo>-<digest>
+# virtual package dependencies to dpkg-gencontrol.
+override_dh_gencontrol:
+	set -eu; \
+	manifest="$(AFTERGLOW_ROOT)/usr/share/phosphor-works/afterglow/facet-abi.txt"; \
+	test -s "$$manifest" || { echo "missing or empty ABI manifest: $$manifest" >&2; exit 1; }; \
+	abi_deps=""; \
+	while read -r repo ver digest extra || [ -n "$$repo" ]; do \
+		[ -n "$$repo" ] || continue; \
+		if [ -n "$$extra" ]; then \
+			echo "malformed line in $$manifest: $$repo $$ver $$digest $$extra" >&2; \
+			exit 1; \
+		fi; \
+		case "$$digest" in \
+			[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; \
+			*) echo "bad digest in $$manifest: $$repo $$ver $$digest" >&2; exit 1 ;; \
+		esac; \
+		norm=$$(printf '%s' "$$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]'); \
+		cap="facet-abi-$$norm-$$digest"; \
+		abi_deps="$${abi_deps:+$$abi_deps, }$$cap"; \
+	done < "$$manifest"; \
+	[ -n "$$abi_deps" ] || { echo "no ABI capabilities found in $$manifest" >&2; exit 1; }; \
+	dh_gencontrol -- "-Vfacet:AbiDepends=$$abi_deps"

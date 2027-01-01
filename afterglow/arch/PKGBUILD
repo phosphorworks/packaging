@@ -18,6 +18,8 @@ arch=('x86_64')
 url='https://github.com/phosphorworks/Afterglow'
 license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'HPND-sell-variant' 'Zlib' 'BSD-2-Clause' 'BSD-3-Clause' 'libpng-2.0' 'IJG' 'Unicode-3.0' 'CC-BY-SA-4.0' 'CC0-1.0' 'OFL-1.1')
 depends=(
+    # The settings app, which shows the pages of Afterglow.
+    'facet'
     'qt6-base'
     'qt6-declarative'
     'qt6-shadertools'
@@ -76,6 +78,29 @@ sha256sums=(
     # pinned-archives: pkgbuild-sha256sums
 )
 
+# Appends dynamic facet-abi-<repo>=<digest> capabilities from an installed ABI
+# manifest to the package's depends array. Kept in a helper outside package()
+# because makepkg's static lint_depends greps package() bodies and evaluates
+# depends+=() lines before build() runs.
+_append_abi_depends() {
+    local manifest=$1 repo ver digest extra norm emitted=0
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    while read -r repo ver digest extra || [[ -n $repo ]]; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        depends+=("facet-abi-${norm}=${digest}")
+        emitted=1
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability found in $manifest" >&2
+        return 1
+    fi
+}
+
 build() {
     cmake -B build -S "Afterglow-$pkgver" -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -92,4 +117,11 @@ package() {
     # layer-shell plugin in /usr/lib/phosphor-works/afterglow, and the notices
     # of the code that the programs compile in, in /usr/share/licenses.
     DESTDIR="$pkgdir" cmake --install build
+    # phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet,
+    # which afterglow requires.
+    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
+    rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
+    rmdir --ignore-fail-on-non-empty "$pkgdir/usr/share/phosphor-works/translations" 2>/dev/null || true
+
+    _append_abi_depends "$pkgdir/usr/share/phosphor-works/afterglow/facet-abi.txt"
 }
