@@ -149,7 +149,9 @@ if (( ! has_bundled_settings )); then
         echo "::error::$scrolling_plugin does not find a library that it links" >&2
         exit 1
     fi
-    if ! grep -q '/phosphor-works/plasmazones/libPhosphorScrollEngine\.so' <<<"$scrolling_libs"; then
+    scrolling_lib_raw="$(awk '/libPhosphorScrollEngine\.so/ && /=>/ { print $3; exit }' <<<"$scrolling_libs")"
+    scrolling_lib="$(readlink -f "$scrolling_lib_raw" 2>/dev/null || printf '%s' "$scrolling_lib_raw")"
+    if [[ "$scrolling_lib" != */phosphor-works/plasmazones/libPhosphorScrollEngine.so* ]]; then
         echo "::error::$scrolling_plugin loads no libPhosphorScrollEngine from the private directory of PlasmaZones" >&2
         echo "$scrolling_libs" >&2
         exit 1
