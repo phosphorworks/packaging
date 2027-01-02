@@ -248,8 +248,8 @@ done
 %{_datadir}/phosphor-works/facet/pluau.d.luau
 %dir %{_datadir}/phosphor-works/translations
 %{_datadir}/phosphor-works/translations/facet_*.qm
-%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
-%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
+# The catalogs of the shared libraries: phosphor-components, phosphor-settings and phosphor-design.
+%{_datadir}/phosphor-works/translations/phosphor-*_*.qm
 
 %files -n phosphor-placement-settings
 %license LICENSES/GPL-3.0-or-later.txt

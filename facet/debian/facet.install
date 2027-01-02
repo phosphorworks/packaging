@@ -10,5 +10,4 @@ usr/share/metainfo/org.phosphor_works.Facet.metainfo.xml
 usr/share/phosphor-works/facet/facet-abi.txt
 usr/share/phosphor-works/facet/pluau.d.luau
 usr/share/phosphor-works/translations/facet_*.qm
-usr/share/phosphor-works/translations/phosphor-components_*.qm
-usr/share/phosphor-works/translations/phosphor-settings_*.qm
+usr/share/phosphor-works/translations/phosphor-*_*.qm

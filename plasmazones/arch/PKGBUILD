@@ -112,8 +112,10 @@ package() {
 
     if [[ ! -f "PlasmaZones-$pkgver/settings/src/main.cpp" ]]; then
         # The placement control modules ship from phosphor-placement-settings
-        # and phosphor-mode-scrolling, and phosphor-components_*.qm and
-        # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
+        # and phosphor-mode-scrolling, and phosphor-components_*.qm,
+        # phosphor-settings_*.qm and phosphor-design_*.qm ship from Facet (which
+        # plasmazones requires). Name each one: phosphor-engine-runtime_*.qm in the
+        # same folder belongs to plasmazones.
         rm -f \
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-snapping.so" \
@@ -121,6 +123,7 @@ package() {
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
+        rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-design_*.qm
     fi
 
     # Install pacman hook to auto-refresh sycoca cache
