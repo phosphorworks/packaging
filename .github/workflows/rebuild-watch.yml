@@ -89,14 +89,24 @@ jobs:
           echo "graph=$(python3 -I tools/rebuild-plan.py json --graph graph.yml)" >> "$GITHUB_OUTPUT"
 
       # graph.yml names the libraries of each package. Each app pins them, so
-      # check the names against the pin file on the default branch of each app.
+      # check the names against the pin file on the matching branch of a change
+      # set when one exists, and on the default branch otherwise.
       - name: Check the libraries against the pins of each app
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           mkdir -p pins
           args=()
           while IFS=$'\t' read -r name repo pins; do
-              curl -fsSL "https://raw.githubusercontent.com/phosphorworks/$repo/HEAD/$pins" -o "pins/$name.cmake"
+              url="https://github.com/phosphorworks/$repo"
+              ref=HEAD
+              if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
+                  ref="refs/heads/$HEAD_REF"
+              fi
+              sha="$(git ls-remote "$url" "$ref" | awk 'NR == 1 { print $1 }')"
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit for $ref of $repo"; exit 1; }
+              curl -fsSL --retry 3 --retry-delay 5 "https://raw.githubusercontent.com/phosphorworks/$repo/$sha/$pins" -o "pins/$name.cmake"
               args+=("$name=pins/$name.cmake")
           done < <(python3 -I -c '
           import yaml
