@@ -64,7 +64,7 @@ override_dh_auto_install:
 			modules="plasmazones"; \
 			for forbidden in placement placement-snapping placement-tiling placement-scrolling; do \
 				test ! -e "$(PZ_ROOT)$(PZ_LIBDIR)/qt6/plugins/phosphor-works/control/$$forbidden.so" || \
-					{ echo "unexpected $$forbidden.so (owned by phosphor-placement-settings)" >&2; exit 1; }; \
+					{ echo "unexpected $$forbidden.so (owned by phosphor-placement-settings or phosphor-mode-scrolling)" >&2; exit 1; }; \
 			done; \
 		fi; \
 		for module in $$modules; do \
@@ -108,10 +108,11 @@ override_dh_auto_install:
 		done; \
 	fi
 
-# On 4.0+ (where standalone Facet hosts the settings window and placement.so),
-# require facet, phosphor-placement-settings, and the exact facet-abi virtual
-# packages matching share/phosphor-works/plasmazones/facet-abi.txt. Trees on
-# the 3.6 and 3.7 lines carry settings/src/main.cpp and require none of them.
+# On 4.0+ (where standalone Facet hosts the settings window and placement
+# control modules), require facet, phosphor-placement-settings,
+# phosphor-mode-scrolling, and the exact facet-abi virtual packages matching
+# share/phosphor-works/plasmazones/facet-abi.txt. Trees on the 3.6 and 3.7
+# lines carry settings/src/main.cpp and require none of them.
 override_dh_gencontrol:
 	set -eu; \
 	if [ -f settings/src/main.cpp ]; then \
@@ -119,7 +120,7 @@ override_dh_gencontrol:
 	else \
 		manifest="$(PZ_ROOT)/usr/share/phosphor-works/plasmazones/facet-abi.txt"; \
 		test -s "$$manifest" || { echo "missing or empty ABI manifest: $$manifest" >&2; exit 1; }; \
-		facet_deps="facet, phosphor-placement-settings"; \
+		facet_deps="facet, phosphor-placement-settings, phosphor-mode-scrolling"; \
 		emitted=0; \
 		while read -r repo ver digest extra || [ -n "$$repo" ]; do \
 			[ -n "$$repo" ] || continue; \

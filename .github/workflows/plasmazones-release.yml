@@ -673,17 +673,21 @@ jobs:
           retention-days: 30
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test. On 4.0 and later, plasmazones requires facet and
-      # phosphor-placement-settings. Until facet ships in Debian repositories,
-      # install and check all other dependencies first and install without facet
-      # resolution so the smoke test checks binaries, plasmazones.so, and
-      # package metadata.
+      # test. On 4.0 and later, plasmazones requires facet,
+      # phosphor-placement-settings, and phosphor-mode-scrolling. Until they
+      # ship in Debian repositories, install and check all other dependencies
+      # first and install without facet resolution so the smoke test checks
+      # binaries, plasmazones.so, and package metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f settings/src/main.cpp ]] || apt-cache show facet >/dev/null 2>&1; then
+          if [[ -f settings/src/main.cpp ]] || (
+              apt-cache show facet >/dev/null 2>&1 &&
+              apt-cache show phosphor-placement-settings >/dev/null 2>&1 &&
+              apt-cache show phosphor-mode-scrolling >/dev/null 2>&1
+          ); then
               apt-get install -y --no-install-recommends ./dist/plasmazones_*.deb
           else
               echo "::notice::facet is not yet published in Debian repositories. Verifying non-facet dependencies before smoke testing."
@@ -701,7 +705,7 @@ jobs:
                   non_facet=()
                   while IFS= read -r dep; do
                       [[ -n "$dep" ]] || continue
-                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$ ]]; then
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$ ]]; then
                           continue
                       fi
                       non_facet+=("$dep")
@@ -740,7 +744,7 @@ jobs:
                   set -e
                   if (( retest_rc != 0 )); then
                       remaining="$(awk '/(Pre)?Depends:/ { sub(/^.*(Pre)?Depends:[[:space:]]*/, ""); print $1 }' <<<"$retest_out")"
-                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$' <<<"$remaining" || true)"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi-[a-z0-9-]+-[0-9a-f]{16})$' <<<"$remaining" || true)"
                       if [[ -z "$remaining" || -n "$bad" ]]; then
                           echo "::error::plasmazones .deb has unsatisfied non-facet dependencies" >&2
                           printf '%s\n' "$retest_out" >&2
@@ -1004,10 +1008,11 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test. On 4.0 and later, plasmazones requires facet and
-      # phosphor-placement-settings. Until facet ships in Fedora repositories,
-      # install and check all other dependencies first so the smoke test checks
-      # binaries, plasmazones.so, and package metadata.
+      # test. On 4.0 and later, plasmazones requires facet,
+      # phosphor-placement-settings, and phosphor-mode-scrolling. Until they
+      # ship in Fedora repositories, install and check all other dependencies
+      # first so the smoke test checks binaries, plasmazones.so, and package
+      # metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
@@ -1016,7 +1021,9 @@ jobs:
         run: |
           set -euo pipefail
           facet_avail="$(dnf repoquery --quiet facet 2>/dev/null || true)"
-          if [[ -f settings/src/main.cpp || -n "$facet_avail" ]]; then
+          placement_avail="$(dnf repoquery --quiet phosphor-placement-settings 2>/dev/null || true)"
+          scrolling_avail="$(dnf repoquery --quiet phosphor-mode-scrolling 2>/dev/null || true)"
+          if [[ -f settings/src/main.cpp || ( -n "$facet_avail" && -n "$placement_avail" && -n "$scrolling_avail" ) ]]; then
               dnf install -y "./dist/plasmazones-$VERSION"-*.rpm
           else
               echo "::notice::facet is not yet published in Fedora repositories. Verifying non-facet dependencies before smoke testing."
@@ -1034,7 +1041,7 @@ jobs:
                   non_facet=()
                   while IFS= read -r dep; do
                       [[ -n "$dep" ]] || continue
-                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
                           continue
                       fi
                       dep="${dep%% [<=>]*}"
@@ -1049,7 +1056,7 @@ jobs:
                   set -e
                   if (( retest_rc != 0 )); then
                       remaining="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$retest_out")"
-                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
                       if [[ -z "$remaining" || -n "$bad" ]]; then
                           echo "::error::plasmazones RPM has unsatisfied non-facet dependencies" >&2
                           printf '%s\n' "$retest_out" >&2
@@ -1358,10 +1365,11 @@ jobs:
           key: ccache-plasmazones-release-${{ env.CCACHE_FLAVOR }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test. On 4.0 and later, plasmazones requires facet and
-      # phosphor-placement-settings. Until facet ships in openSUSE repositories,
-      # install and check all other dependencies first so the smoke test checks
-      # binaries, plasmazones.so, and package metadata.
+      # test. On 4.0 and later, plasmazones requires facet,
+      # phosphor-placement-settings, and phosphor-mode-scrolling. Until they
+      # ship in openSUSE repositories, install and check all other dependencies
+      # first so the smoke test checks binaries, plasmazones.so, and package
+      # metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
@@ -1369,7 +1377,11 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          if [[ -f settings/src/main.cpp ]] || zypper -n search -x facet >/dev/null 2>&1; then
+          if [[ -f settings/src/main.cpp ]] || (
+              zypper -n search -x facet >/dev/null 2>&1 &&
+              zypper -n search -x phosphor-placement-settings >/dev/null 2>&1 &&
+              zypper -n search -x phosphor-mode-scrolling >/dev/null 2>&1
+          ); then
               zypper -n install --allow-unsigned-rpm --allow-downgrade "./dist/plasmazones-$VERSION"-*.rpm
           else
               echo "::notice::facet is not yet published in openSUSE repositories. Verifying non-facet dependencies before smoke testing."
@@ -1387,7 +1399,7 @@ jobs:
                   non_facet=()
                   while IFS= read -r dep; do
                       [[ -n "$dep" ]] || continue
-                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
+                      if [[ "$dep" =~ ^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi\([a-z0-9-]+\)\ =\ [0-9a-f]{16})$ ]]; then
                           continue
                       fi
                       dep="${dep%% [<=>]*}"
@@ -1402,7 +1414,7 @@ jobs:
                   set -e
                   if (( retest_rc != 0 )); then
                       remaining="$(sed -nE 's/^[[:space:]]+(.+) is needed by .*/\1/p' <<<"$retest_out")"
-                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
+                      bad="$(grep -Ev '^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi\([a-z0-9-]+\) = [0-9a-f]{16})$' <<<"$remaining" || true)"
                       if [[ -z "$remaining" || -n "$bad" ]]; then
                           echo "::error::plasmazones RPM has unsatisfied non-facet dependencies" >&2
                           printf '%s\n' "$retest_out" >&2
@@ -1944,23 +1956,24 @@ jobs:
           mv packaging/arch/*.pkg.tar.zst dist/
 
       # A tag from before the move carries its own recipes, which have no smoke
-      # test. On 4.0 and later, plasmazones requires facet and
-      # phosphor-placement-settings. Until facet ships in Arch repositories,
-      # install and check all other dependencies first so the smoke test checks
-      # binaries, plasmazones.so, and package metadata.
+      # test. On 4.0 and later, plasmazones requires facet,
+      # phosphor-placement-settings, and phosphor-mode-scrolling. Until they
+      # ship in Arch repositories, install and check all other dependencies
+      # first so the smoke test checks binaries, plasmazones.so, and package
+      # metadata.
       - name: Install and smoke-test package
         if: env.PLASMAZONES_RECIPES == 'packaging'
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f settings/src/main.cpp ]] || pacman -Si facet >/dev/null 2>&1; then
+          if [[ -f settings/src/main.cpp ]] || pacman -Si facet phosphor-placement-settings phosphor-mode-scrolling >/dev/null 2>&1; then
               pacman -U --noconfirm dist/plasmazones-[0-9]*.pkg.tar.zst
           else
               echo "::notice::facet is not yet published in Arch repositories. Verifying non-facet dependencies before smoke testing."
               non_facet=()
               while IFS= read -r dep; do
                   [[ -n "$dep" ]] || continue
-                  if [[ "$dep" =~ ^(facet|phosphor-placement-settings|facet-abi-[a-z0-9-]+=[0-9a-f]{16})$ ]]; then
+                  if [[ "$dep" =~ ^(facet|phosphor-placement-settings|phosphor-mode-scrolling|facet-abi-[a-z0-9-]+=[0-9a-f]{16})$ ]]; then
                       continue
                   fi
                   non_facet+=("$dep")
@@ -2561,14 +2574,14 @@ jobs:
               exit 1
           fi
 
-          # On 4.0 and later, include facet and phosphor-placement-settings in
-          # top-level depends so the generated .SRCINFO declares them for AUR
-          # helpers. Trees on 3.6 and 3.7 carry settings/src/main.cpp and keep
-          # the base depends list unchanged.
+          # On 4.0 and later, include facet, phosphor-placement-settings, and
+          # phosphor-mode-scrolling in top-level depends so the generated
+          # .SRCINFO declares them for AUR helpers. Trees on 3.6 and 3.7 carry
+          # settings/src/main.cpp and keep the base depends list unchanged.
           if [[ ! -f "$GITHUB_WORKSPACE/settings/src/main.cpp" ]]; then
-              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'" PKGBUILD
-              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings); then
-                  echo "Error: failed to add facet and phosphor-placement-settings to PKGBUILD depends" >&2
+              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'\n    'phosphor-mode-scrolling'" PKGBUILD
+              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-mode-scrolling); then
+                  echo "Error: failed to add facet, phosphor-placement-settings, and phosphor-mode-scrolling to PKGBUILD depends" >&2
                   exit 1
               fi
           fi
@@ -2683,14 +2696,14 @@ jobs:
               exit 1
           fi
 
-          # On 4.0 and later, include facet and phosphor-placement-settings in
-          # top-level depends so the generated .SRCINFO declares them for AUR
-          # helpers. Trees on 3.6 and 3.7 carry settings/src/main.cpp and keep
-          # the base depends list unchanged.
+          # On 4.0 and later, include facet, phosphor-placement-settings, and
+          # phosphor-mode-scrolling in top-level depends so the generated
+          # .SRCINFO declares them for AUR helpers. Trees on 3.6 and 3.7 carry
+          # settings/src/main.cpp and keep the base depends list unchanged.
           if [[ ! -f "$GITHUB_WORKSPACE/settings/src/main.cpp" ]]; then
-              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'" PKGBUILD
-              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings); then
-                  echo "Error: failed to add facet and phosphor-placement-settings to PKGBUILD depends" >&2
+              sed -i "/^depends=(/a\\    'facet'\n    'phosphor-placement-settings'\n    'phosphor-mode-scrolling'" PKGBUILD
+              if ! (source ./PKGBUILD && printf '%s\n' "${depends[@]}" | grep -Fxq facet && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-placement-settings && printf '%s\n' "${depends[@]}" | grep -Fxq phosphor-mode-scrolling); then
+                  echo "Error: failed to add facet, phosphor-placement-settings, and phosphor-mode-scrolling to PKGBUILD depends" >&2
                   exit 1
               fi
           fi

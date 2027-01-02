@@ -81,5 +81,5 @@ Replaces:
  plasmazones (<< 4.0),
 Description: placement settings control module for Facet
  The shared placement settings control module for Facet. It provides snapping,
- tiling, scrolling, rules, shader, and animation configuration pages for
- compatible phosphor-works placement hosts such as PlasmaZones and Phosphor.
+ tiling, rules, shader, and animation configuration pages for compatible
+ phosphor-works placement hosts such as PlasmaZones and Phosphor.

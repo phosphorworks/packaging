@@ -263,9 +263,10 @@ Recommends:     hwdata
 Recommends:     mullion
 %if !%{has_bundled_settings}
 # The 4.0 line delegates the settings window and shared placement pages to
-# standalone Facet and its phosphor-placement-settings control module.
+# standalone Facet, phosphor-placement-settings, and phosphor-mode-scrolling.
 Requires:       facet
 Requires:       phosphor-placement-settings
+Requires:       phosphor-mode-scrolling
 %endif
 
 # The KDE Frameworks floor of the build. Each KDE Frameworks release adds API,
@@ -414,8 +415,8 @@ if [ -f "$pzsrc/settings/src/main.cpp" ]; then
 else
     test %{has_bundled_settings} = 0 ||
         { echo "Source0 has settings/src/main.cpp, but the unpacked tree has none." >&2; exit 1; }
-    # The placement control modules ship from Facet
-    # (phosphor-placement-settings), and phosphor-components_*.qm and
+    # The placement control modules ship from phosphor-placement-settings and
+    # phosphor-mode-scrolling, and phosphor-components_*.qm and
     # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
     rm -f \
         %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so \
@@ -443,7 +444,7 @@ if [ -f "$pzsrc/settings/modules/plasmazones/CMakeLists.txt" ]; then
         modules="plasmazones"
         for forbidden in placement placement-snapping placement-tiling placement-scrolling; do
             test ! -e %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/${forbidden}.so ||
-                { echo "unexpected ${forbidden}.so (owned by phosphor-placement-settings)" >&2; exit 1; }
+                { echo "unexpected ${forbidden}.so (owned by phosphor-placement-settings or phosphor-mode-scrolling)" >&2; exit 1; }
         done
     fi
     for module in $modules; do

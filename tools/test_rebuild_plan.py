@@ -55,7 +55,8 @@ class PlanTest(unittest.TestCase):
         result = self.run_plan(current)
         self.assertEqual(actions(result),
                          {'plasmazones': 'rebuild', 'lambent': 'none', 'afterglow': 'none', 'phosphor': 'none',
-                          'mullion': 'none', 'lanthorn': 'none', 'facet': 'none'})
+                          'mullion': 'none', 'lanthorn': 'none', 'facet': 'none',
+                          'phosphor-mode-scrolling': 'none'})
         self.assertEqual(result['packages']['plasmazones']['moved'],
                          [{'channel': 'arch', 'trigger': 'kwin', 'built': KWIN, 'current': '6.7.5'}])
 
@@ -64,7 +65,8 @@ class PlanTest(unittest.TestCase):
         current['fedora-45'].update({'qt': '6.11.0', 'qt-exact': '6.11.0'})
         self.assertEqual(actions(self.run_plan(current)),
                          {'plasmazones': 'rebuild', 'lambent': 'build', 'afterglow': 'build', 'phosphor': 'build',
-                          'mullion': 'build', 'lanthorn': 'build', 'facet': 'build'})
+                          'mullion': 'build', 'lanthorn': 'build', 'facet': 'build',
+                          'phosphor-mode-scrolling': 'build'})
 
     def test_a_channel_with_no_earlier_version_is_named(self):
         state = everywhere()
@@ -87,7 +89,8 @@ class PlanTest(unittest.TestCase):
                                state=everywhere(qt='6.12.1'))
         self.assertEqual(actions(result),
                          {'plasmazones': 'none', 'lambent': 'build', 'afterglow': 'none', 'phosphor': 'none',
-                          'mullion': 'none', 'lanthorn': 'none', 'facet': 'none'})
+                          'mullion': 'none', 'lanthorn': 'none', 'facet': 'none',
+                          'phosphor-mode-scrolling': 'none'})
         self.assertEqual(result['packages']['lambent']['moved'],
                          [{'channel': c, 'trigger': 'qt-exact', 'built': '6.12.1', 'current': '6.12.2'}
                           for c in CHANNELS])
@@ -98,7 +101,8 @@ class PlanTest(unittest.TestCase):
         result = self.run_plan(everywhere(qt='6.11.0'))
         self.assertEqual(result['builds'],
                          [{'workflow': 'app-packages.yml', 'input': 'apps',
-                           'packages': ['lambent', 'phosphor', 'mullion', 'lanthorn', 'facet']},
+                           'packages': ['lambent', 'phosphor', 'mullion', 'lanthorn', 'facet',
+                                        'phosphor-mode-scrolling']},
                           {'workflow': 'afterglow-release.yml', 'input': None, 'packages': ['afterglow']}])
 
     def test_nothing_moved_starts_no_build(self):
@@ -182,6 +186,16 @@ class GraphTest(unittest.TestCase):
             'set(APP_DEP_zlib-ng_URL "https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.3.3.tar.gz")',
         ])
         self.assertEqual(rp.libraries_of(pins), ['branding', 'phosphor-libs'])
+
+    def test_libraries_of_ignores_test_deps(self):
+        pins = '\n'.join([
+            'set(MOD_DEPS phosphor-libs phosphor-engine-libs)',
+            'set(MOD_TEST_DEPS phosphor-components)',
+            'set(MOD_DEP_phosphor-libs_URL "${PHOSPHOR_FORGE}/phosphor-libs/archive/abc.tar.gz")',
+            'set(MOD_DEP_phosphor-engine-libs_URL "${PHOSPHOR_FORGE}/phosphor-engine-libs/archive/def.tar.gz")',
+            'set(MOD_DEP_phosphor-components_URL "${PHOSPHOR_FORGE}/phosphor-components/archive/ghi.tar.gz")',
+        ])
+        self.assertEqual(rp.libraries_of(pins), ['phosphor-engine-libs', 'phosphor-libs'])
 
     def test_bad_graph_is_refused(self):
         with tempfile.TemporaryDirectory() as d:

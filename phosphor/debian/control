@@ -51,6 +51,7 @@ Depends:
  ${misc:Depends},
  facet,
  phosphor-placement-settings,
+ phosphor-mode-scrolling,
  ${facet:AbiDepends},
  libvulkan1,
  qml6-module-qtquick,

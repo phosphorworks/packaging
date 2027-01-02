@@ -31,10 +31,11 @@ The rebuild watch reads `graph.yml` (workspace#44). PlasmaZones' default branch 
 and its `release-dispatch.yml` sends each `v*` tag here. The first release published from here is v3.5.5-r5. 3.5.5 and
 its revisions up to r4 were published by the `release.yml` inside each tag.
 
-Lambent, Phosphor, Mullion, Lanthorn and Facet have no release yet. Their recipes are in `lambent/`, `phosphor/`,
-`mullion/`, `lanthorn/` and `facet/`, and `app-packages.yml` builds them and publishes nothing (workspace#64,
-workspace#112, workspace#63, workspace#184, workspace#26). Afterglow's recipes and release pipeline (`afterglow/`,
-`afterglow-release.yml`) support full dry runs (`build_only`, `warm_cache`, and pull requests) before its first tag.
+Lambent, Phosphor, Mullion, Lanthorn, Facet and phosphor-mode-scrolling have no release yet. Their recipes are in
+`lambent/`, `phosphor/`, `mullion/`, `lanthorn/`, `facet/` and `phosphor-mode-scrolling/`, and `app-packages.yml`
+builds them and publishes nothing (workspace#64, workspace#112, workspace#63, workspace#184, workspace#26,
+workspace#340). Afterglow's recipes and release pipeline (`afterglow/`, `afterglow-release.yml`) support full dry runs
+(`build_only`, `warm_cache`, and pull requests) before its first tag.
 
 The recipes of this repository describe the install layout of PlasmaZones' default branch and of its release branch
 `v3.6`. A 3.5.x tag carries its own recipes at `packaging/`, which describe its older layout. The release workflow uses
@@ -50,7 +51,7 @@ repository is the only one that publishes it.
 | --- | --- |
 | `plasmazones/` | PlasmaZones recipes (`arch/`, `debian/`, `rpm/`, `obs/`, `local-install/`), changelog generator, `smoke-test.sh` and 3.5.x retarget script |
 | `afterglow/` | Afterglow recipes (`arch/`, `debian/`, `rpm/`, `obs/`), changelog generator and `smoke-test.sh` |
-| `lambent/`, `phosphor/`, `mullion/`, `lanthorn/`, `facet/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app (`facet/` builds `facet` and `phosphor-placement-settings`) |
+| `lambent/`, `phosphor/`, `mullion/`, `lanthorn/`, `facet/`, `phosphor-mode-scrolling/` | Build-only Arch, Debian and RPM recipes and `smoke-test.sh` for each app or module (`facet/` builds `facet` and `phosphor-placement-settings`, and `phosphor-mode-scrolling/` builds `placement-scrolling.so`) |
 | `.github/workflows/` | Release, recipe-check, app-package, rebuild-watch, CI-image and cache-cleanup workflows |
 | `graph.yml` | Packages, channels, and KWin and Qt triggers for the rebuild watch |
 | `images/` | Container definitions (`arch/`, `fedora/`) for CI images |
@@ -91,10 +92,10 @@ Tumbleweed with `rpmlint`, Arch, Nix, plus release assembly and OBS/AUR staging 
 `build_only=true` or `warm_cache=true`, runs the full dry-run pipeline and publishes nothing. It also builds the
 packages of Facet for the smoke tests. A real release stops unless the AUR and OBS have the newest release of Facet.
 
-`app-packages.yml` builds the recipes of Lambent, Phosphor, Mullion, Lanthorn and Facet on Debian testing, Fedora 44
-and Arch. Each job builds from the app's default branch, or from the matching branch in a change set. It installs each
-package in a clean container and runs `smoke-test.sh`, and it builds the Nix package of each flake, which runs the
-tests. It publishes nothing: each package is a workflow artifact.
+`app-packages.yml` builds the recipes of Lambent, Phosphor, Mullion, Lanthorn, Facet and phosphor-mode-scrolling on
+Debian testing, Fedora 44 and Arch. Each job builds from the repo's default branch, or from the matching branch in a
+change set. It installs each package in a clean container and runs `smoke-test.sh`, and it builds the Nix package of
+each flake, which runs the tests. It publishes nothing: each package is a workflow artifact.
 
 Do not run `plasmazones-release.yml` without `build_only` or `warm_cache` to test a change, and do not run
 `rebuild-watch.yml` without `dry_run`: both publish. A pull request that changes the release workflow or a recipe
@@ -131,10 +132,13 @@ PyYAML).
   `tools/check-kf6-floor.sh` (the PlasmaZones jobs skip a 3.5.x tree). The script fails when a package links such a
   library and has no floor for it.
 - Formats: rpm (COPR), deb, Arch (a split PKGBUILD for the release, three `-git` PKGBUILDs) and Nix (an overlay).
-- PlasmaZones 4.0 and Phosphor delegate the settings window to `facet` and `placement.so` to
-  `phosphor-placement-settings`. Both recipes drop `placement.so` and `phosphor-components_*.qm` after install and keep
-  their own control module (`plasmazones.so` or `phosphor.so`) and `facet-abi.txt`. Both packages require `facet`,
-  `phosphor-placement-settings`, and every `facet-abi` capability read from `share/phosphor-works/<app>/facet-abi.txt`.
+- PlasmaZones 4.0 and Phosphor delegate the settings window to `facet`, core placement modules to
+  `phosphor-placement-settings`, and `placement-scrolling.so` to `phosphor-mode-scrolling`. Both recipes drop
+  `placement*.so` and `phosphor-components_*.qm` after install and keep their own control module (`plasmazones.so` or
+  `phosphor.so`) and `facet-abi.txt`. Both packages require `facet`, `phosphor-placement-settings`,
+  `phosphor-mode-scrolling`, and every `facet-abi` capability read from `share/phosphor-works/<app>/facet-abi.txt`.
+  `phosphor-mode-scrolling` ships only `placement-scrolling.so`, `control-abi.txt`, and its license text, and requires
+  `facet`, `phosphor-placement-settings`, and every `facet-abi` capability from `control-abi.txt`.
   Each recipe fails when its control module, its `$ORIGIN/../../../../phosphor-works/<app>` run path, its translations
   (where shipped), its host file, or its ABI manifest is missing. PlasmaZones recipes gate 4.0 behavior on the absence
   of `settings/src/main.cpp`, so 3.6 and 3.7 trees keep their bundled settings app, `placement.so`, metadata, and

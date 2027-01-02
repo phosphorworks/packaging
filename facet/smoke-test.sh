@@ -5,9 +5,9 @@
 # Checks installed facet and phosphor-placement-settings packages:
 # - facet finds every library that it links, loads libPhosphorControl from its
 #   private directory, and links no engine or placement libraries;
-# - placement.so, placement-snapping.so, placement-tiling.so, and
-#   placement-scrolling.so exist, have the $ORIGIN/../../../../phosphor-works/facet
-#   run path, and find every library that they link;
+# - placement.so, placement-snapping.so, and placement-tiling.so exist, have the
+#   $ORIGIN/../../../../phosphor-works/facet run path, and find every library
+#   that they link;
 # - installed package metadata for facet and phosphor-placement-settings
 #   provides the exact facet-abi capabilities matching facet-abi.txt and
 #   placement-abi.txt;
@@ -47,7 +47,7 @@ if ! command -v readelf >/dev/null; then
     exit 1
 fi
 
-for mod in placement placement-snapping placement-tiling placement-scrolling; do
+for mod in placement placement-snapping placement-tiling; do
     placement_so=""
     for candidate in \
         "/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so" \
@@ -282,7 +282,7 @@ if (( page_check_rc != 0 )); then
     echo "::error::facet --check-pages exited with status $page_check_rc" >&2
     exit "$page_check_rc"
 fi
-if grep -E 'refusing .*/control/placement(-(snapping|tiling|scrolling))?\.so' <<<"$page_check_out"; then
+if grep -E 'refusing .*/control/placement(-(snapping|tiling))?\.so' <<<"$page_check_out"; then
     echo "::error::facet refused a placement control module during --check-pages" >&2
     exit 1
 fi

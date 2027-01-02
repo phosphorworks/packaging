@@ -22,6 +22,8 @@ path = [
     "mullion/debian/changelog", "mullion/debian/copyright", "mullion/debian/source/format",
     "lanthorn/debian/changelog", "lanthorn/debian/copyright", "lanthorn/debian/source/format",
     "facet/debian/changelog", "facet/debian/copyright", "facet/debian/source/format",
+    "phosphor-mode-scrolling/debian/changelog", "phosphor-mode-scrolling/debian/copyright",
+    "phosphor-mode-scrolling/debian/source/format",
 ]
 SPDX-FileCopyrightText = "2026 Phosphor Works Team"
 SPDX-License-Identifier = "GPL-3.0-or-later"

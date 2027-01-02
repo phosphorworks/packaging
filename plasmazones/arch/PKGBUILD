@@ -111,8 +111,8 @@ package() {
     DESTDIR="$pkgdir" cmake --install build
 
     if [[ ! -f "PlasmaZones-$pkgver/settings/src/main.cpp" ]]; then
-        # The placement control modules ship from Facet
-        # (phosphor-placement-settings), and phosphor-components_*.qm and
+        # The placement control modules ship from phosphor-placement-settings
+        # and phosphor-mode-scrolling, and phosphor-components_*.qm and
         # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
         rm -f \
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \
@@ -152,15 +152,15 @@ package() {
     fi
 }
 
-# Appends facet, phosphor-placement-settings, and dynamic
-# facet-abi-<repo>=<digest> capabilities from an installed ABI manifest to
-# the package's depends array on 4.0+ trees. Kept in a helper outside
+# Appends facet, phosphor-placement-settings, phosphor-mode-scrolling, and
+# dynamic facet-abi-<repo>=<digest> capabilities from an installed ABI manifest
+# to the package's depends array on 4.0+ trees. Kept in a helper outside
 # package() because makepkg's static lint_depends greps package() bodies and
 # evaluates depends+=() lines before build() runs.
 _append_facet_depends() {
     local manifest=$1 repo ver digest extra norm dep emitted=0
     [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
-    for dep in facet phosphor-placement-settings; do
+    for dep in facet phosphor-placement-settings phosphor-mode-scrolling; do
         if [[ " ${depends[*]} " != *" $dep "* ]]; then
             depends+=("$dep")
         fi
@@ -200,7 +200,7 @@ _check_settings_modules() {
             modules=(plasmazones)
             for module in placement placement-snapping placement-tiling placement-scrolling; do
                 [[ ! -e $pkgdir/usr/lib/qt6/plugins/phosphor-works/control/$module.so ]] ||
-                    { echo "unexpected $module.so (owned by phosphor-placement-settings)" >&2; return 1; }
+                    { echo "unexpected $module.so (owned by phosphor-placement-settings or phosphor-mode-scrolling)" >&2; return 1; }
             done
         fi
         for module in "${modules[@]}"; do

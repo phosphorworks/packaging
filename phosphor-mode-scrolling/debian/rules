@@ -1,0 +1,105 @@
+#!/usr/bin/make -f
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian build rules of phosphor-mode-scrolling.
+
+include /usr/share/dpkg/architecture.mk
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+PMS_STAGE = $(CURDIR)/debian/tmp
+PMS_ROOT = $(CURDIR)/debian/phosphor-mode-scrolling
+PMS_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)
+PMS_FACET_PRIVATE_DIR = $(PMS_STAGE)$(PMS_LIBDIR)/phosphor-works/facet
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# PHOSPHOR_DEPS_ARCHIVES: the archives that cmake/PhosphorModeScrollingDependencies.cmake
+# and the pinned phosphor-libs tree pin. CMake checks each against its hash and
+# unpacks it, so the build never reaches the network. Fill packaging/deps
+# first:
+#   cmake -DPHOSPHOR_DEPS_FETCH=packaging/deps -P cmake/PhosphorModeScrollingDependencies.cmake
+# .github/workflows/facet-packages.yml of the packaging repository does this.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
+		-DBUILD_TESTING=OFF \
+		-DPHOSPHOR_EMBED_APP=facet \
+		-DPHOSPHOR_MODE_SCROLLING_BUILD_ENGINE=OFF \
+		-DPHOSPHORSHORTCUTS_USE_KGLOBALACCEL=OFF \
+		-DPHOSPHOR_DEPS_ARCHIVES=$(CURDIR)/packaging/deps
+
+# The test suite runs in phosphor-mode-scrolling's own CI and in the Nix package.
+override_dh_auto_test:
+
+# Stage into debian/tmp so dh_install copies only placement-scrolling.so and
+# control-abi.txt into the package while leaving the embedded Facet libraries
+# available for dh_shlibdeps resolution.
+override_dh_auto_install:
+	dh_auto_install --destdir=$(PMS_STAGE)
+	set -eu; \
+	so="$(PMS_STAGE)$(PMS_LIBDIR)/qt6/plugins/phosphor-works/control/placement-scrolling.so"; \
+	test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
+	dyn=$$(readelf -d "$$so"); \
+	printf '%s\n' "$$dyn" | grep -E 'Library r(un)?path: \[\$$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null || \
+		{ echo "wrong run path: $$so" >&2; exit 1; }; \
+	test -s "$(PMS_STAGE)/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt" || \
+		{ echo "missing: /usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt" >&2; exit 1; }
+
+# debian/tmp intentionally holds embedded Facet libraries and sibling placement
+# modules that belong to facet and phosphor-placement-settings.
+override_dh_missing:
+
+# This package ships no public shared libraries.
+override_dh_makeshlibs:
+
+# placement-scrolling.so links private shared libraries shipped by facet in
+# /usr/lib/<multiarch>/phosphor-works/facet. Build a temporary shlibs map from
+# the staged private directory so private SONAMEs resolve to facet (exact ABI
+# matching is enforced by ${facet:AbiDepends}).
+override_dh_shlibdeps:
+	set -eu; \
+	shlibs_tmp="$(CURDIR)/debian/facet-private.shlibs"; \
+	trap 'rm -f "$$shlibs_tmp"' EXIT; \
+	: > "$$shlibs_tmp"; \
+	for lib in "$(PMS_FACET_PRIVATE_DIR)"/lib*.so.*; do \
+		[ -f "$$lib" ] || continue; \
+		soname=$$(readelf -d "$$lib" | sed -n 's/.*(SONAME).*Library soname: \[\([^]]*\)\].*/\1/p'); \
+		case "$$soname" in \
+			*.so.*) \
+				name=$${soname%%.so.*}; \
+				ver=$${soname#*.so.}; \
+				printf '%s %s facet\n' "$$name" "$$ver" >> "$$shlibs_tmp" ;; \
+		esac; \
+	done; \
+	test -s "$$shlibs_tmp" || { echo "no private shared libraries found in $(PMS_FACET_PRIVATE_DIR)" >&2; exit 1; }; \
+	sort -u -o "$$shlibs_tmp" "$$shlibs_tmp"; \
+	dh_shlibdeps -l"$(PMS_FACET_PRIVATE_DIR)" -- -L"$$shlibs_tmp"
+
+# Read the installed ABI manifest and pass exact facet-abi-<repo>-<digest>
+# virtual package dependencies to dpkg-gencontrol.
+override_dh_gencontrol:
+	set -eu; \
+	manifest="$(PMS_ROOT)/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt"; \
+	test -s "$$manifest" || { echo "missing or empty ABI manifest: $$manifest" >&2; exit 1; }; \
+	abi_deps=""; \
+	while read -r repo ver digest extra || [ -n "$$repo" ]; do \
+		[ -n "$$repo" ] || continue; \
+		if [ -n "$$extra" ]; then \
+			echo "malformed line in $$manifest: $$repo $$ver $$digest $$extra" >&2; \
+			exit 1; \
+		fi; \
+		case "$$digest" in \
+			[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; \
+			*) echo "bad digest in $$manifest: $$repo $$ver $$digest" >&2; exit 1 ;; \
+		esac; \
+		norm=$$(printf '%s' "$$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]'); \
+		cap="facet-abi-$$norm-$$digest"; \
+		abi_deps="$${abi_deps:+$$abi_deps, }$$cap"; \
+	done < "$$manifest"; \
+	[ -n "$$abi_deps" ] || { echo "no ABI capabilities found in $$manifest" >&2; exit 1; }; \
+	dh_gencontrol -- "-Vfacet:AbiDepends=$$abi_deps"

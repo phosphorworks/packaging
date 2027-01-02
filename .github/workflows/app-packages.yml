@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Lambent, Phosphor, Mullion, Lanthorn and Facet have no release yet
-# (workspace#64, workspace#112, workspace#63, workspace#184, workspace#26).
-# Their recipes are in lambent/, phosphor/, mullion/, lanthorn/ and facet/ of
-# this repository. This workflow builds
-# each recipe from the default branch of its app, installs the package in a
-# clean container of its distribution and starts the program once. It also
+# Lambent, Phosphor, Mullion, Lanthorn, Facet and phosphor-mode-scrolling have
+# no release yet (workspace#64, workspace#112, workspace#63, workspace#184,
+# workspace#26, workspace#340). Their recipes are in lambent/, phosphor/,
+# mullion/, lanthorn/, facet/ and phosphor-mode-scrolling/ of this repository.
+# This workflow builds each recipe from the default branch of its app, installs
+# the package in a clean container of its distribution and runs its smoke test.
 # builds the Nix package of each app's flake, which runs the test suite of the
 # app in the sandbox. Every package is a workflow artifact. Nothing goes to a
 # release, a package repository or a third-party host: no job has a write
@@ -31,6 +31,7 @@ on:
       - mullion/**
       - lanthorn/**
       - facet/**
+      - phosphor-mode-scrolling/**
       - .github/workflows/facet-packages.yml
       - tools/recipe-pins.py
   push:
@@ -42,6 +43,7 @@ on:
       - mullion/**
       - lanthorn/**
       - facet/**
+      - phosphor-mode-scrolling/**
       - .github/workflows/facet-packages.yml
       - tools/recipe-pins.py
   # The apps move their pins on their default branch. A weekly build shows a
@@ -82,7 +84,10 @@ jobs:
       lanthorn_version: ${{ steps.pick.outputs.lanthorn_version }}
       facet_ref: ${{ steps.pick.outputs.facet_ref }}
       facet_version: ${{ steps.pick.outputs.facet_version }}
+      phosphor-mode-scrolling_ref: ${{ steps.pick.outputs['phosphor-mode-scrolling_ref'] }}
+      phosphor-mode-scrolling_version: ${{ steps.pick.outputs['phosphor-mode-scrolling_version'] }}
       facet: ${{ steps.choose.outputs.facet }}
+      mode_scrolling: ${{ steps.choose.outputs.mode_scrolling }}
       apps: ${{ steps.choose.outputs.apps }}
       nix: ${{ steps.choose.outputs.nix }}
     steps:
@@ -100,7 +105,8 @@ jobs:
             {"app": "phosphor", "repo": "Phosphor", "pins": "cmake/PhosphorCompositorDependencies.cmake"},
             {"app": "mullion", "repo": "Mullion", "pins": "cmake/MullionDependencies.cmake"},
             {"app": "lanthorn", "repo": "Lanthorn", "pins": "cmake/LanthornDependencies.cmake"},
-            {"app": "facet", "repo": "Facet", "pins": "cmake/FacetDependencies.cmake"}
+            {"app": "facet", "repo": "Facet", "pins": "cmake/FacetDependencies.cmake"},
+            {"app": "phosphor-mode-scrolling", "repo": "phosphor-mode-scrolling", "pins": "cmake/PhosphorModeScrollingDependencies.cmake"}
           ]'
           chosen="$(jq -c -n --argjson all "$all" --arg apps "${APPS:-}" '
               [$apps | splits("\\s+") | select(. != "")] as $names
@@ -110,8 +116,9 @@ jobs:
                 else [$all[] | select(.app as $app | $names | index($app))] end')"
           {
               echo "nix=$chosen"
-              echo "apps=$(jq -c '[.[] | select(.app != "facet")]' <<< "$chosen")"
-              echo "facet=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor" or .app == "lambent")' <<< "$chosen")"
+              echo "apps=$(jq -c '[.[] | select(.app != "facet" and .app != "phosphor-mode-scrolling")]' <<< "$chosen")"
+              echo "facet=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor-mode-scrolling" or .app == "phosphor" or .app == "lambent")' <<< "$chosen")"
+              echo "mode_scrolling=$(jq -r 'any(.[]; .app == "facet" or .app == "phosphor-mode-scrolling" or .app == "phosphor")' <<< "$chosen")"
           } | tee -a "$GITHUB_OUTPUT"
 
       - name: Pick the commit and the version of each app
@@ -120,7 +127,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          for app in Lambent Phosphor Mullion Lanthorn Facet; do
+          for app in Lambent Phosphor Mullion Lanthorn Facet phosphor-mode-scrolling; do
               url="https://github.com/phosphorworks/$app"
               ref=HEAD
               if [[ -n "${HEAD_REF:-}" ]] && git ls-remote --exit-code --heads "$url" "refs/heads/$HEAD_REF" >/dev/null; then
@@ -137,9 +144,10 @@ jobs:
               echo "$app: $version at $sha ($ref)"
           done
 
-  # Build facet and phosphor-placement-settings first so apps with control
-  # modules (phosphor, lambent) install and smoke-test against the matching
-  # facet-abi packages before facet is published in distro repositories.
+  # Build facet, phosphor-placement-settings, and (when needed)
+  # phosphor-mode-scrolling first so apps with control modules (phosphor,
+  # lambent) install and smoke-test against the matching facet-abi packages
+  # before facet is published in distro repositories.
   facet:
     name: facet
     needs: source
@@ -148,6 +156,8 @@ jobs:
     with:
       ref: ${{ needs.source.outputs.facet_ref }}
       version: ${{ needs.source.outputs.facet_version }}
+      mode_scrolling_ref: ${{ needs.source.outputs.mode_scrolling == 'true' && needs.source.outputs['phosphor-mode-scrolling_ref'] || '' }}
+      mode_scrolling_version: ${{ needs.source.outputs.mode_scrolling == 'true' && needs.source.outputs['phosphor-mode-scrolling_version'] || '' }}
 
   # ═══════════════════════════════════════════════════════════════════════════
   # Debian
@@ -230,12 +240,19 @@ jobs:
           name: facet-deb-debian-testing
           path: facet-dist
 
+      - name: Download phosphor-mode-scrolling package for control module smoke test
+        if: matrix.app == 'phosphor'
+        uses: actions/download-artifact@v8
+        with:
+          name: phosphor-mode-scrolling-deb-debian-testing
+          path: mode-scrolling-dist
+
       - name: Install the package and start the program
         run: |
           set -euo pipefail
           shopt -s nullglob
           pkgs=()
-          for pkg in ./dist/*.deb ./facet-dist/*.deb; do
+          for pkg in ./dist/*.deb ./facet-dist/*.deb ./mode-scrolling-dist/*.deb; do
               [[ "$pkg" == *-dbgsym_*.deb ]] && continue
               pkgs+=("$pkg")
           done
@@ -329,12 +346,19 @@ jobs:
           name: facet-rpm-fedora-44
           path: facet-dist
 
+      - name: Download phosphor-mode-scrolling package for control module smoke test
+        if: matrix.app == 'phosphor'
+        uses: actions/download-artifact@v8
+        with:
+          name: phosphor-mode-scrolling-rpm-fedora-44
+          path: mode-scrolling-dist
+
       - name: Install the package and start the program
         run: |
           set -euo pipefail
           shopt -s nullglob
           pkgs=()
-          for pkg in ./dist/*.rpm ./facet-dist/*.rpm; do
+          for pkg in ./dist/*.rpm ./facet-dist/*.rpm ./mode-scrolling-dist/*.rpm; do
               [[ "$pkg" == *-debuginfo-*.rpm || "$pkg" == *-debugsource-*.rpm ]] && continue
               pkgs+=("$pkg")
           done
@@ -418,16 +442,24 @@ jobs:
           name: facet-arch
           path: facet-dist
 
+      - name: Download phosphor-mode-scrolling package for control module build and smoke test
+        if: matrix.app == 'phosphor'
+        uses: actions/download-artifact@v8
+        with:
+          name: phosphor-mode-scrolling-arch
+          path: mode-scrolling-dist
+
       # makepkg -s resolves top-level depends=() before build(). Install the
-      # staged facet and phosphor-placement-settings packages first so makepkg
-      # finds them before facet is published in Arch repositories.
+      # staged facet, phosphor-placement-settings, and (for phosphor)
+      # phosphor-mode-scrolling packages first so makepkg finds them before
+      # they are published in Arch repositories.
       - name: Install Facet packages before makepkg
         if: contains(fromJSON('["phosphor", "lambent"]'), matrix.app)
         run: |
           set -euo pipefail
           shopt -s nullglob
           facet_pkgs=()
-          for pkg in facet-dist/*.pkg.tar.zst; do
+          for pkg in facet-dist/*.pkg.tar.zst mode-scrolling-dist/*.pkg.tar.zst; do
               [[ "$pkg" == *-debug-[0-9]*.pkg.tar.zst ]] && continue
               facet_pkgs+=("$pkg")
           done
@@ -495,4 +527,5 @@ jobs:
         run: nix build -L --fallback .#default
 
       - name: Start the program
+        if: matrix.app != 'phosphor-mode-scrolling'
         run: QT_QPA_PLATFORM=offscreen "./result/bin/${{ matrix.app }}" --version

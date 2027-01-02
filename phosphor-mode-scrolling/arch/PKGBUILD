@@ -1,0 +1,128 @@
+# Maintainer: Phosphor Works Team <fuddlesworth at users dot noreply dot github dot com>
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Arch recipe of phosphor-mode-scrolling (the scrolling placement settings
+# control module for Facet). phosphor-mode-scrolling has no release yet:
+# .github/workflows/app-packages.yml and facet-packages.yml of the packaging
+# repository build this recipe from its default branch and publish nothing.
+# They set pkgver to the version in project() and place the source tarball next
+# to this file, so makepkg does not download the tag.
+#
+# Requires Qt 6.11.
+
+pkgname=phosphor-mode-scrolling
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Scrolling placement settings control module for Facet'
+arch=('x86_64')
+url='https://github.com/phosphorworks/phosphor-mode-scrolling'
+license=('LGPL-2.1-or-later')
+depends=(
+    'facet'
+    'phosphor-placement-settings'
+    'qt6-base'
+    'qt6-declarative'
+)
+makedepends=(
+    'cmake'
+    'extra-cmake-modules'
+    'ninja'
+    'pkgconf'
+    'qt6-shadertools'
+    'qt6-svg'
+    'qt6-wayland'
+    'wayland'
+    'wayland-protocols'
+    'vulkan-headers'
+    # phosphor-audio compiles in-tree with phosphor-libs.
+    'libpipewire'
+)
+# The release tarball, then the archives that the build compiles from: the
+# commits that cmake/PhosphorModeScrollingDependencies.cmake pins (version, URL
+# and SHA-256), and Luau and jsoncons, which the pinned phosphor-libs commit
+# pins in its cmake/PhosphorDependencies.cmake. They stay archives (noextract):
+# build() gives $srcdir to CMake as PHOSPHOR_DEPS_ARCHIVES, which checks each
+# hash and unpacks it, so the build never reaches the network. This file names
+# none of them: before a build, tools/recipe-pins.py of this repository
+# replaces each "pinned-archives" marker line with one entry for each archive,
+# from the pin files of the source tree that is built.
+source=(
+    "$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+    # pinned-archives: pkgbuild-source
+)
+noextract=(
+    # pinned-archives: pkgbuild-noextract
+)
+# The first entry is 'SKIP': the release tarball has no hash before the first
+# release.
+sha256sums=(
+    'SKIP'
+    # pinned-archives: pkgbuild-sha256sums
+)
+
+# Appends dynamic facet-abi-<repo>=<digest> capabilities from an installed ABI
+# manifest to the package's depends array. Kept in a helper outside package()
+# because makepkg's static lint_depends greps package() bodies and evaluates
+# depends+=() lines before build() runs.
+_append_abi_depends() {
+    local manifest=$1 repo ver digest extra norm emitted=0
+    [[ -s $manifest ]] || { echo "missing or empty ABI manifest: $manifest" >&2; return 1; }
+    while read -r repo ver digest extra || [[ -n $repo ]]; do
+        [[ -n $repo ]] || continue
+        if [[ -n $extra || ! $digest =~ ^[0-9a-f]{16}$ ]]; then
+            echo "invalid ABI manifest entry in $manifest: $repo $ver $digest $extra" >&2
+            return 1
+        fi
+        norm=$(printf '%s' "$repo" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g; s/([A-Z]+)([A-Z][a-z])/\1-\2/g' | tr '[:upper:]' '[:lower:]')
+        depends+=("facet-abi-${norm}=${digest}")
+        emitted=1
+    done < "$manifest"
+    if (( ! emitted )); then
+        echo "no ABI capability found in $manifest" >&2
+        return 1
+    fi
+}
+
+build() {
+    cmake -B build -S "phosphor-mode-scrolling-$pkgver" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DPHOSPHOR_EMBED_APP=facet \
+        -DPHOSPHOR_MODE_SCROLLING_BUILD_ENGINE=OFF \
+        -DPHOSPHORSHORTCUTS_USE_KGLOBALACCEL=OFF \
+        -DPHOSPHOR_DEPS_ARCHIVES="$srcdir" \
+        -Wno-dev
+    cmake --build build
+}
+
+package() {
+    # Stage into a temporary directory and copy only placement-scrolling.so,
+    # control-abi.txt, and the LGPL license text. The embedded libraries in
+    # /usr/lib/phosphor-works/facet and sibling placement modules belong to
+    # facet and phosphor-placement-settings.
+    local stage="$srcdir/stage-scrolling"
+    rm -rf "$stage"
+    DESTDIR="$stage" cmake --install build
+
+    install -Dm755 "$stage/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so" \
+        "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
+    install -Dm644 "$stage/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt" \
+        "$pkgdir/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt"
+    install -Dm644 "phosphor-mode-scrolling-$pkgver/LICENSES/LGPL-2.1-or-later.txt" \
+        "$pkgdir/usr/share/licenses/$pkgname/LGPL-2.1-or-later.txt"
+    rm -rf "$stage"
+
+    local so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
+    [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
+    local dyn
+    dyn=$(readelf -d "$so")
+    printf '%s\n' "$dyn" | grep -E 'Library r(un)?path: \[\$ORIGIN/\.\./\.\./\.\./\.\./phosphor-works/facet\]' >/dev/null ||
+        { echo "wrong run path: $so" >&2; return 1; }
+    [[ -s $pkgdir/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt ]] ||
+        { echo "missing: /usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt" >&2; return 1; }
+
+    _append_abi_depends "$pkgdir/usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt"
+}

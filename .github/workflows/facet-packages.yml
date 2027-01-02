@@ -1,13 +1,16 @@
-# Build the packages of Facet for the workflows of the apps that require it
+# Build the packages of Facet (and optionally phosphor-mode-scrolling) for the
+# workflows of the apps that require them
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # An app with settings pages requires facet and the exact facet-abi of its
-# build. app-packages.yml and afterglow-release.yml call this workflow and
-# install its packages next to those of the app. Each job builds the recipe in
-# facet/ of this repository, installs the packages in a clean container and
-# runs facet/smoke-test.sh. Every package is a workflow artifact. Nothing goes
-# to a release or a package repository.
+# build. Placement hosts (Phosphor, PlasmaZones) also require
+# phosphor-mode-scrolling. app-packages.yml and afterglow-release.yml call this
+# workflow and install its packages next to those of the app. Each job builds
+# the recipe in facet/ (and phosphor-mode-scrolling/ when mode_scrolling_ref is
+# set) of this repository, installs the packages in a clean container and runs
+# smoke-test.sh. Every package is a workflow artifact. Nothing goes to a
+# release or a package repository.
 
 name: Facet packages
 
@@ -30,6 +33,16 @@ on:
         description: 'Also build for openSUSE Tumbleweed'
         default: false
         type: boolean
+      mode_scrolling_ref:
+        description: 'The commit of phosphor-mode-scrolling. Empty skips building phosphor-mode-scrolling.'
+        required: false
+        default: ''
+        type: string
+      mode_scrolling_version:
+        description: 'The version of phosphor-mode-scrolling'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -248,7 +261,7 @@ jobs:
           python3 .packaging/tools/recipe-pins.py --source "Facet-$VERSION" "$spec"
           sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
           tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/facet-$VERSION.tar.gz" "Facet-$VERSION"
-          # openSUSE's rpmdevtools has no spectool; fetch each pinned SourceN URL directly.
+          # openSUSE's rpmdevtools has no spectool. Fetch each pinned SourceN URL directly.
           python3 - "$spec" "$HOME/rpmbuild/SOURCES" <<'PY'
           import re, sys, time, urllib.request
           from pathlib import Path
@@ -387,5 +400,434 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: facet-arch
+          path: dist/*.pkg.tar.zst
+          retention-days: 7
+
+  mode-scrolling-deb:
+    name: .deb (phosphor-mode-scrolling, Debian ${{ matrix.suite }})
+    needs: deb
+    if: inputs.mode_scrolling_ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.debian) }}
+    container:
+      image: debian:${{ matrix.suite }}
+    env:
+      REF: ${{ inputs.mode_scrolling_ref }}
+      VERSION: ${{ inputs.mode_scrolling_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check mode_scrolling_version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::mode_scrolling_version must be X.Y.Z when mode_scrolling_ref is set"
+            exit 1
+          }
+
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates dpkg-dev fakeroot
+
+      - name: Check out phosphor-mode-scrolling
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/phosphor-mode-scrolling
+          ref: ${{ env.REF }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: phosphor-mode-scrolling
+
+      - name: Put the recipes in the source tree
+        run: |
+          set -euo pipefail
+          rm -rf packaging debian
+          cp -a .packaging/phosphor-mode-scrolling packaging
+          rm -rf .packaging
+          ln -s packaging/debian debian
+
+      - name: Install the build dependencies from debian/control
+        run: |
+          set -euo pipefail
+          apt-get build-dep -y --no-install-recommends ./
+
+      # debian/rules gives packaging/deps to CMake as PHOSPHOR_DEPS_ARCHIVES.
+      - name: Fetch the pinned archives
+        run: cmake -DPHOSPHOR_DEPS_FETCH="$PWD/packaging/deps" -P cmake/PhosphorModeScrollingDependencies.cmake
+
+      - name: Set the version
+        run: |
+          set -euo pipefail
+          sed -i "1s/^phosphor-mode-scrolling ([^)]*)/phosphor-mode-scrolling ($VERSION-1)/" debian/changelog
+          head -n 1 debian/changelog
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          mv ../*.deb dist/
+          ls -l dist
+
+      - name: Download Facet packages for control module smoke test
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-deb-debian-${{ matrix.suite }}
+          path: facet-dist
+
+      - name: Install the packages and run the smoke test
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=()
+          for pkg in ./dist/*.deb ./facet-dist/*.deb; do
+              [[ "$pkg" == *-dbgsym_*.deb ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .deb packages found in dist/"; exit 1; }
+          apt-get install -y --no-install-recommends "${pkgs[@]}"
+          bash packaging/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: phosphor-mode-scrolling-deb-debian-${{ matrix.suite }}
+          path: dist/*.deb
+          retention-days: 7
+
+  mode-scrolling-rpm:
+    name: .rpm (phosphor-mode-scrolling, Fedora 44)
+    needs: rpm
+    if: inputs.mode_scrolling_ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: fedora:44
+    env:
+      REF: ${{ inputs.mode_scrolling_ref }}
+      VERSION: ${{ inputs.mode_scrolling_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check mode_scrolling_version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::mode_scrolling_version must be X.Y.Z when mode_scrolling_ref is set"
+            exit 1
+          }
+
+      - name: Install the prerequisites
+        run: dnf install -y git rpm-build rpmdevtools 'dnf-command(builddep)' python3
+
+      - name: Check out phosphor-mode-scrolling
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/phosphor-mode-scrolling
+          ref: ${{ env.REF }}
+          path: phosphor-mode-scrolling-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            phosphor-mode-scrolling
+            tools
+
+      - name: Prepare the sources
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          spec="$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec"
+          cp .packaging/phosphor-mode-scrolling/rpm/phosphor-mode-scrolling.spec "$spec"
+          python3 .packaging/tools/recipe-pins.py --source "phosphor-mode-scrolling-$VERSION" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/phosphor-mode-scrolling-$VERSION.tar.gz" "phosphor-mode-scrolling-$VERSION"
+          spectool -g -R "$spec"
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install the build dependencies from the spec
+        run: dnf builddep -y "$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec"
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          rpmbuild -bb "$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
+
+      - name: Download Facet packages for control module smoke test
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-rpm-fedora-44
+          path: facet-dist
+
+      - name: Install the packages and run the smoke test
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=()
+          for pkg in ./dist/*.rpm ./facet-dist/*.rpm; do
+              [[ "$pkg" == *-debuginfo-*.rpm || "$pkg" == *-debugsource-*.rpm ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .rpm packages found in dist/"; exit 1; }
+          dnf install -y "${pkgs[@]}"
+          bash .packaging/phosphor-mode-scrolling/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: phosphor-mode-scrolling-rpm-fedora-44
+          path: dist/*.rpm
+          retention-days: 7
+
+  mode-scrolling-rpm-opensuse:
+    name: .rpm (phosphor-mode-scrolling, openSUSE Tumbleweed)
+    needs: rpm-opensuse
+    if: inputs.opensuse && inputs.mode_scrolling_ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: opensuse/tumbleweed:latest
+    env:
+      REF: ${{ inputs.mode_scrolling_ref }}
+      VERSION: ${{ inputs.mode_scrolling_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check mode_scrolling_version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::mode_scrolling_version must be X.Y.Z when mode_scrolling_ref is set"
+            exit 1
+          }
+
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          install_with_retry git rpm-build rpmdevtools python3
+
+      - name: Check out phosphor-mode-scrolling
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/phosphor-mode-scrolling
+          ref: ${{ env.REF }}
+          path: phosphor-mode-scrolling-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            phosphor-mode-scrolling
+            tools
+
+      - name: Prepare the sources
+        run: |
+          set -euo pipefail
+          rpmdev-setuptree
+          spec="$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec"
+          cp .packaging/phosphor-mode-scrolling/rpm/phosphor-mode-scrolling.spec "$spec"
+          python3 .packaging/tools/recipe-pins.py --source "phosphor-mode-scrolling-$VERSION" "$spec"
+          sed -i "s/^Version:.*/Version:        $VERSION/" "$spec"
+          tar --exclude=.git -czf "$HOME/rpmbuild/SOURCES/phosphor-mode-scrolling-$VERSION.tar.gz" "phosphor-mode-scrolling-$VERSION"
+          # openSUSE's rpmdevtools has no spectool. Fetch each pinned SourceN URL directly.
+          python3 - "$spec" "$HOME/rpmbuild/SOURCES" <<'PY'
+          import re, sys, time, urllib.request
+          from pathlib import Path
+
+          spec, dest = Path(sys.argv[1]).read_text(), Path(sys.argv[2])
+          for m in re.finditer(r'^Source(\d+):\s*(\S+)', spec, re.M):
+              if m.group(1) == '0':
+                  continue
+              url, name = m.group(2).split('#/', 1)
+              out = dest / name
+              for attempt in range(3):
+                  try:
+                      urllib.request.urlretrieve(url, out)
+                      break
+                  except OSError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(5 * (attempt + 1))
+          PY
+          ls -l "$HOME/rpmbuild/SOURCES"
+
+      - name: Install the build dependencies from the spec
+        run: |
+          set -euo pipefail
+          install_with_retry() {
+              zypper -n --gpg-auto-import-keys refresh --force
+              if ! zypper -n install --allow-downgrade "$@"; then
+                  echo "::warning::zypper install failed; sleeping 60s and retrying after metadata refresh"
+                  sleep 60
+                  zypper -n --gpg-auto-import-keys refresh --force
+                  zypper -n install --allow-downgrade "$@"
+              fi
+          }
+          mapfile -t deps < <(rpmspec -q --buildrequires "$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec" | awk '{ gsub(/ /, ""); print }')
+          printf 'BuildRequires (%d):\n' "${#deps[@]}"
+          printf '  %s\n' "${deps[@]}"
+          install_with_retry --capability "${deps[@]}"
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          rpmbuild -bb "$HOME/rpmbuild/SPECS/phosphor-mode-scrolling.spec"
+          mkdir -p dist
+          cp "$HOME"/rpmbuild/RPMS/*/*.rpm dist/
+          ls -l dist
+          sh .packaging/tools/check-kf6-floor.sh dist/*.rpm
+
+      - name: Download Facet packages for control module smoke test
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-rpm-opensuse-tumbleweed
+          path: facet-dist
+
+      - name: Install the packages and run the smoke test
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=()
+          for pkg in ./dist/*.rpm ./facet-dist/*.rpm; do
+              [[ "$pkg" == *-debuginfo-*.rpm || "$pkg" == *-debugsource-*.rpm ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no .rpm packages found in dist/"; exit 1; }
+          zypper -n install --allow-unsigned-rpm --allow-downgrade "${pkgs[@]}"
+          bash .packaging/phosphor-mode-scrolling/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: phosphor-mode-scrolling-rpm-opensuse-tumbleweed
+          path: dist/*.rpm
+          retention-days: 7
+
+  mode-scrolling-arch:
+    name: .pkg.tar.zst (phosphor-mode-scrolling, Arch)
+    needs: arch
+    if: inputs.mode_scrolling_ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: archlinux:latest
+    env:
+      REF: ${{ inputs.mode_scrolling_ref }}
+      VERSION: ${{ inputs.mode_scrolling_version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check mode_scrolling_version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::mode_scrolling_version must be X.Y.Z when mode_scrolling_ref is set"
+            exit 1
+          }
+
+      - name: Install the prerequisites
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed base-devel git sudo python
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+
+      - name: Check out phosphor-mode-scrolling
+        uses: actions/checkout@v7
+        with:
+          repository: phosphorworks/phosphor-mode-scrolling
+          ref: ${{ env.REF }}
+          path: phosphor-mode-scrolling-${{ env.VERSION }}
+
+      - name: Check out the recipes
+        uses: actions/checkout@v7
+        with:
+          path: .packaging
+          sparse-checkout: |
+            phosphor-mode-scrolling
+            tools
+
+      - name: Prepare the PKGBUILD
+        run: |
+          set -euo pipefail
+          mkdir build
+          cp -a .packaging/phosphor-mode-scrolling/arch/. build/
+          python3 .packaging/tools/recipe-pins.py --source "phosphor-mode-scrolling-$VERSION" build/PKGBUILD
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/" build/PKGBUILD
+          tar --exclude=.git -czf "build/phosphor-mode-scrolling-$VERSION.tar.gz" "phosphor-mode-scrolling-$VERSION"
+          chown -R builder:builder build
+
+      - name: Download Facet packages for control module build and smoke test
+        uses: actions/download-artifact@v8
+        with:
+          name: facet-arch
+          path: facet-dist
+
+      # makepkg -s resolves top-level depends=() before build(). Install the
+      # staged facet and phosphor-placement-settings packages first so makepkg
+      # finds them before facet is published in Arch repositories.
+      - name: Install Facet packages before makepkg
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          facet_pkgs=()
+          for pkg in facet-dist/*.pkg.tar.zst; do
+              [[ "$pkg" == *-debug-[0-9]*.pkg.tar.zst ]] && continue
+              facet_pkgs+=("$pkg")
+          done
+          (( ${#facet_pkgs[@]} > 0 )) || { echo "::error::no Arch packages found in facet-dist/"; exit 1; }
+          pacman -U --noconfirm "${facet_pkgs[@]}"
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          cd build
+          su builder -c "makepkg -s --noconfirm"
+          mkdir -p ../dist
+          mv ./*.pkg.tar.zst ../dist/
+          ls -l ../dist
+
+      - name: Install the package and run the smoke test
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=()
+          for pkg in dist/*.pkg.tar.zst; do
+              [[ "$pkg" == *-debug-[0-9]*.pkg.tar.zst ]] && continue
+              pkgs+=("$pkg")
+          done
+          (( ${#pkgs[@]} > 0 )) || { echo "::error::no Arch packages found in dist/"; exit 1; }
+          pacman -U --noconfirm "${pkgs[@]}"
+          bash .packaging/phosphor-mode-scrolling/smoke-test.sh
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: phosphor-mode-scrolling-arch
           path: dist/*.pkg.tar.zst
           retention-days: 7

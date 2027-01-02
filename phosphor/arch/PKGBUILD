@@ -20,6 +20,7 @@ license=('GPL-3.0-or-later' 'LGPL-2.1-or-later' 'MIT' 'BSL-1.0' 'BSD-3-Clause' '
 depends=(
     'facet'
     'phosphor-placement-settings'
+    'phosphor-mode-scrolling'
     'qt6-base'
     'qt6-declarative'
     'qt6-shadertools'
@@ -112,8 +113,8 @@ package() {
     # files, shader packs, cursor themes, ABI manifest, and the notices of
     # compiled-in third-party code in /usr/share/licenses/phosphor.
     DESTDIR="$pkgdir" cmake --install build
-    # The placement control modules ship from Facet
-    # (phosphor-placement-settings), and phosphor-components_*.qm and
+    # The placement control modules ship from phosphor-placement-settings and
+    # phosphor-mode-scrolling, and phosphor-components_*.qm and
     # phosphor-settings_*.qm ship from Facet (which phosphor requires).
     rm -f \
         "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement.so" \

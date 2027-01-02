@@ -164,8 +164,8 @@ Conflicts:      plasmazones < 4.0
 
 %description -n phosphor-placement-settings
 The shared placement settings control module for Facet. It provides snapping,
-tiling, scrolling, rules, shader, and animation configuration pages for
-compatible phosphor-works placement hosts such as PlasmaZones and Phosphor.
+tiling, rules, shader, and animation configuration pages for compatible
+phosphor-works placement hosts such as PlasmaZones and Phosphor.
 
 %prep
 %autosetup -n Facet-%{version}
@@ -195,7 +195,7 @@ rm -rf \
 # The placement control modules load through Facet's module catalog and reach
 # the private libraries four levels up from
 # %%{_libdir}/qt6/plugins/phosphor-works/control.
-for mod in placement placement-snapping placement-tiling placement-scrolling; do
+for mod in placement placement-snapping placement-tiling; do
     so=%{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/${mod}.so
     test -f "$so" || { echo "missing: $so" >&2; exit 1; }
     dyn=$(readelf -d "$so")
@@ -259,7 +259,6 @@ done
 %{_libdir}/qt6/plugins/phosphor-works/control/placement.so
 %{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so
 %{_libdir}/qt6/plugins/phosphor-works/control/placement-tiling.so
-%{_libdir}/qt6/plugins/phosphor-works/control/placement-scrolling.so
 %dir %{_datadir}/phosphor-works
 %dir %{_datadir}/phosphor-works/facet
 %{_datadir}/phosphor-works/facet/placement-abi.txt

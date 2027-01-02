@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+usr/lib/*/qt6/plugins/phosphor-works/control/placement-scrolling.so
+usr/share/phosphor-works/phosphor-mode-scrolling/control-abi.txt

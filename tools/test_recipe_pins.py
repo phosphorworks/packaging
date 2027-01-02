@@ -86,17 +86,18 @@ class RealPinFileTest(unittest.TestCase):
         self.assertEqual(pins['phosphor-engine-libs'].sha256,
                          '2549b3d84010189c9276bdf97310ea13bced0b65877bc512adf62d134863f339')
 
-    def check_branch(self, ref):
+    def check_branch(self, ref, *, allow_optional=()):
         pins = rp.read_pins(pz_pin_text(ref), PZ_PIN_FILE)
-        self.assertEqual({a.name for a in pins}, {'phosphor-libs', 'phosphor-engine-libs', 'phosphor-components',
-                                                  'branding', 'phosphor-shader-packs'})
+        base = {'phosphor-libs', 'phosphor-engine-libs', 'phosphor-components', 'branding', 'phosphor-shader-packs'}
+        got = {a.name for a in pins}
+        self.assertTrue(base <= got <= base | set(allow_optional), f'{ref}: unexpected pin set {got}')
         for a in pins:
             self.assertTrue(a.url.startswith(FORGE + '/'), a.url)
             self.assertNotIn('${', a.url)
             self.assertIn(a.version, a.file)
 
     def test_branch_main(self):
-        self.check_branch('origin/main')
+        self.check_branch('origin/main', allow_optional=('phosphor-mode-scrolling',))
 
     def test_branch_v3_6(self):
         self.check_branch('origin/v3.6')
@@ -254,14 +255,17 @@ class RecipesTest(unittest.TestCase):
 
     def test_every_recipe(self):
         recipes = rp.recipe_files([REPO / app for app in ('plasmazones', 'lambent', 'afterglow', 'phosphor',
-                                                          'mullion', 'lanthorn')])
+                                                          'mullion', 'lanthorn', 'facet', 'phosphor-mode-scrolling')])
         names = {str(p.relative_to(REPO)) for p in recipes}
         self.assertEqual(names, {'plasmazones/arch/PKGBUILD', 'plasmazones/rpm/plasmazones.spec',
                                  'lambent/arch/PKGBUILD', 'lambent/rpm/lambent.spec',
                                  'afterglow/arch/PKGBUILD', 'afterglow/rpm/afterglow.spec',
                                  'phosphor/arch/PKGBUILD', 'phosphor/rpm/phosphor.spec',
                                  'mullion/arch/PKGBUILD', 'mullion/rpm/mullion.spec',
-                                 'lanthorn/arch/PKGBUILD', 'lanthorn/rpm/lanthorn.spec'})
+                                 'lanthorn/arch/PKGBUILD', 'lanthorn/rpm/lanthorn.spec',
+                                 'facet/arch/PKGBUILD', 'facet/rpm/facet.spec',
+                                 'phosphor-mode-scrolling/arch/PKGBUILD',
+                                 'phosphor-mode-scrolling/rpm/phosphor-mode-scrolling.spec'})
         for path in recipes:
             text = rp.render(path.read_text(), self.ARCHIVES, str(path))
             self.assertFalse([line for line in text.splitlines() if rp.MARKER.match(line)], path)

@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Phosphor Works Team
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Debian recipe of phosphor-mode-scrolling (the scrolling placement
+# settings control module for Facet). phosphor-mode-scrolling has no release
+# yet: .github/workflows/app-packages.yml and facet-packages.yml of the
+# packaging repository build it on Debian testing and publish nothing.
+#
+# Requires Qt 6.11.
+Source: phosphor-mode-scrolling
+Section: x11
+Priority: optional
+Maintainer: Phosphor Works Team <fuddlesworth@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.25),
+ ninja-build,
+ pkgconf,
+ extra-cmake-modules (>= 6.26.0),
+ qt6-base-dev (>= 6.11.0),
+ qt6-base-private-dev,
+ qt6-declarative-dev,
+ qt6-shadertools-dev,
+ qt6-svg-dev,
+ qt6-wayland-dev (>= 6.11.0),
+ qt6-wayland-private-dev (>= 6.11.0),
+ libwayland-dev (>= 1.22),
+ wayland-protocols (>= 1.37),
+ libvulkan-dev,
+# Native PipeWire audio capture for phosphor-audio, compiled in-tree with
+# phosphor-libs.
+ libpipewire-0.3-dev (>= 1.0.0),
+Standards-Version: 4.7.0
+Homepage: https://github.com/phosphorworks/phosphor-mode-scrolling
+Vcs-Git: https://github.com/phosphorworks/phosphor-mode-scrolling.git
+Vcs-Browser: https://github.com/phosphorworks/phosphor-mode-scrolling
+Rules-Requires-Root: no
+
+Package: phosphor-mode-scrolling
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ facet,
+ phosphor-placement-settings,
+ ${facet:AbiDepends},
+Description: scrolling placement settings control module for Facet
+ The scrolling placement settings control module for Facet. It provides
+ scrolling strip, column, template, and tab configuration pages for compatible
+ phosphor-works placement hosts such as PlasmaZones and Phosphor.

@@ -14,8 +14,8 @@ for maintainers.
 | `.github/workflows/afterglow-release.yml` | Builds and publishes an Afterglow tag, and runs dry runs with `build_only` or pull requests |
 | `.github/workflows/rebuild-watch.yml` | Finds packages whose KWin or Qt trigger moved, and rebuilds them |
 | `.github/workflows/plasmazones-recipes.yml` | Checks the recipes against PlasmaZones |
-| `.github/workflows/app-packages.yml` | Builds the packages of Lambent, Phosphor, Mullion, Lanthorn and Facet and publishes nothing |
-| `.github/workflows/facet-packages.yml` | Builds the packages of Facet for `app-packages.yml` and `afterglow-release.yml`, which install them next to the packages of the apps. Publishes nothing |
+| `.github/workflows/app-packages.yml` | Builds the packages of Lambent, Phosphor, Mullion, Lanthorn, Facet and phosphor-mode-scrolling and publishes nothing |
+| `.github/workflows/facet-packages.yml` | Builds the packages of Facet (and optionally phosphor-mode-scrolling) for `app-packages.yml` and `afterglow-release.yml`, which install them next to the packages of the apps. Publishes nothing |
 | `.github/workflows/ci-images.yml` | Builds and publishes the CI container images from `images/` |
 | `.github/workflows/cache-cleanup.yml` | Deletes compiler caches that no release run restores |
 | `graph.yml` | Lists packages, channels, and KWin and Qt versions that each package depends on |
@@ -69,7 +69,7 @@ phosphor-works archives pinned by its app.
 
 | Run of `rebuild-watch.yml` | What it does |
 | --- | --- |
-| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a released package (PlasmaZones) whose trigger moved, cuts `v<version>-r<N>` (or raises `pkgrel`) and starts the release workflow. For an unreleased package whose trigger moved, starts its build workflow for that package only (`app-packages.yml` for Lambent, Phosphor, Mullion, Lanthorn and Facet, `afterglow-release.yml` for Afterglow) and publishes nothing. |
+| Schedule (every 6 hours), or `workflow_dispatch` with no input | For a released package (PlasmaZones) whose trigger moved, cuts `v<version>-r<N>` (or raises `pkgrel`) and starts the release workflow. For an unreleased package whose trigger moved, starts its build workflow for that package only (`app-packages.yml` for Lambent, Phosphor, Mullion, Lanthorn, Facet and phosphor-mode-scrolling, `afterglow-release.yml` for Afterglow) and publishes nothing. |
 | `pull_request` that changes the watch, `graph.yml`, `tools/rebuild-plan.py` or `tools/watch-state.py`, or `workflow_dispatch` with `dry_run` | Runs the plan tests, probes channels, compares versions and prints the plan. Starts nothing. |
 | `workflow_dispatch` with `publish` set to a package | Runs the same rebuild for that one package by hand when its trigger moved. |
 

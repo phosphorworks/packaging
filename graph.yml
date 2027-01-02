@@ -95,7 +95,7 @@ packages:
     repo: PlasmaZones
     pins: cmake/PlasmaZonesDependencies.cmake
     triggers: [kwin, qt]
-    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-mode-scrolling, phosphor-components, phosphor-shader-packs, branding]
     release:
       workflow: plasmazones-release.yml
       # The asset of each release that records the versions it was built
@@ -124,7 +124,7 @@ packages:
     repo: Phosphor
     pins: cmake/PhosphorCompositorDependencies.cmake
     triggers: [qt]
-    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, phosphor-shader-packs, branding]
+    libraries: [phosphor-libs, phosphor-engine-libs, phosphor-mode-scrolling, phosphor-components, phosphor-shader-packs, branding]
     build:
       workflow: app-packages.yml
       input: apps
@@ -149,6 +149,14 @@ packages:
     pins: cmake/FacetDependencies.cmake
     triggers: [qt]
     libraries: [phosphor-libs, phosphor-engine-libs, phosphor-components, branding]
+    build:
+      workflow: app-packages.yml
+      input: apps
+  phosphor-mode-scrolling:
+    repo: phosphor-mode-scrolling
+    pins: cmake/PhosphorModeScrollingDependencies.cmake
+    triggers: [qt]
+    libraries: [phosphor-libs, phosphor-engine-libs]
     build:
       workflow: app-packages.yml
       input: apps

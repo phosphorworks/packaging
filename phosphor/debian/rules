@@ -33,9 +33,10 @@ override_dh_auto_configure:
 # Phosphor runs it.
 override_dh_auto_test:
 
-# Drop the placement control modules (owned by phosphor-placement-settings) and
-# phosphor-components_*.qm and phosphor-settings_*.qm (owned by facet), then
-# verify phosphor.so run path and the installed ABI manifest.
+# Drop the placement control modules (owned by phosphor-placement-settings and
+# phosphor-mode-scrolling) and phosphor-components_*.qm and
+# phosphor-settings_*.qm (owned by facet), then verify phosphor.so run path
+# and the installed ABI manifest.
 override_dh_auto_install:
 	dh_auto_install
 	rm -f \
