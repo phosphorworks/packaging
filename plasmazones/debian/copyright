@@ -108,6 +108,13 @@ Copyright: 2026 Phosphor Works Team
            2024 Xaver Hugl
 License: LGPL-2.1-or-later and MIT and HPND-sell-variant
 
+# The phosphor-engine-libs and phosphor-mode-scrolling commits pinned beside
+# phosphor-libs: placement engines, runtime, and the scrolling mode plugin.
+Files: packaging/deps/phosphor-engine-libs-*.tar.gz
+       packaging/deps/phosphor-mode-scrolling-*.tar.gz
+Copyright: 2026 Phosphor Works Team
+License: LGPL-2.1-or-later
+
 # The phosphor-components commit, pinned beside them: the QML modules that the
 # programs compile in. Phosphor.Design holds the fonts Manrope and JetBrains
 # Mono, which are OFL-1.1. The archive of a 3.6 or 3.7 release has no fonts.

@@ -7,10 +7,11 @@
 #   of PlasmaZones;
 # - the completion scripts and the man page of plasmazonesctl match (4.0+);
 # - on 4.0+ (no settings/src/main.cpp), plasmazones owns plasmazones.so (with
-#   its private run path) and facet-abi.txt, does not own placement.so or
-#   removed Facet files/plasmazones-settings, and declares facet,
-#   phosphor-placement-settings, and exact facet-abi requirements matching
-#   /usr/share/phosphor-works/plasmazones/facet-abi.txt;
+#   its private run path), plugins/placement-engine/scrolling.so, and
+#   facet-abi.txt, does not own placement*.so or removed Facet
+#   files/plasmazones-settings, and declares facet,
+#   phosphor-placement-settings, phosphor-mode-scrolling, and exact facet-abi
+#   requirements matching /usr/share/phosphor-works/plasmazones/facet-abi.txt;
 # - when standalone facet is installed in the container on 4.0+, facet passes
 #   --check-pages with plasmazones.so loaded;
 # - the daemon and plasmazonesctl start and print their versions.
@@ -129,6 +130,31 @@ if (( ! has_bundled_settings )); then
         exit 1
     fi
 
+    scrolling_plugin=""
+    for candidate in \
+        /usr/lib/phosphor-works/plasmazones/plugins/placement-engine/scrolling.so \
+        /usr/lib64/phosphor-works/plasmazones/plugins/placement-engine/scrolling.so \
+        /usr/lib/*/phosphor-works/plasmazones/plugins/placement-engine/scrolling.so; do
+        if [[ -f "$candidate" ]]; then
+            scrolling_plugin="$candidate"
+            break
+        fi
+    done
+    if [[ -z "$scrolling_plugin" ]]; then
+        echo "::error::missing installed placement-engine plugin scrolling.so" >&2
+        exit 1
+    fi
+    scrolling_libs="$(ldd "$scrolling_plugin")"
+    if grep 'not found' <<<"$scrolling_libs"; then
+        echo "::error::$scrolling_plugin does not find a library that it links" >&2
+        exit 1
+    fi
+    if ! grep -q '/phosphor-works/plasmazones/libPhosphorScrollEngine\.so' <<<"$scrolling_libs"; then
+        echo "::error::$scrolling_plugin loads no libPhosphorScrollEngine from the private directory of PlasmaZones" >&2
+        echo "$scrolling_libs" >&2
+        exit 1
+    fi
+
     for asset in \
         /usr/share/phosphor-works/plasmazones/facet-abi.txt \
         /usr/share/phosphor-works/placement-hosts/plasmazones.json \
@@ -149,7 +175,7 @@ if (( ! has_bundled_settings )); then
         exit 1
     fi
     if grep -E '(/qt6/plugins/phosphor-works/control/placement(-(snapping|tiling|scrolling))?\.so$|/bin/plasmazones-settings$|/org\.phosphor_works\.Facet(\.desktop|\.metainfo\.xml|\.[^/]+)$|/translations/(facet|control-module-placement|phosphor-components|phosphor-settings)_[^/]+\.qm$)' <<<"$files"; then
-        echo "::error::plasmazones 4.0 package owns files that belong to facet or phosphor-placement-settings" >&2
+        echo "::error::plasmazones 4.0 package owns files that belong to facet, phosphor-placement-settings, or phosphor-mode-scrolling" >&2
         exit 1
     fi
 
@@ -171,7 +197,7 @@ if (( ! has_bundled_settings )); then
 
     if [[ "$pkg_kind" == rpm ]]; then
         deps="$(rpm -q --requires plasmazones)"
-        for req in facet phosphor-placement-settings; do
+        for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
             if ! grep -Fxq "$req" <<<"$deps"; then
                 echo "::error::plasmazones RPM missing requirement '$req'" >&2
                 echo "$deps" >&2
@@ -188,7 +214,7 @@ if (( ! has_bundled_settings )); then
         done
     elif [[ "$pkg_kind" == deb ]]; then
         deps="$(dpkg-query -W -f='${Depends}\n' plasmazones | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-        for req in facet phosphor-placement-settings; do
+        for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
             if ! grep -Fxq "$req" <<<"$deps"; then
                 echo "::error::plasmazones deb missing dependency '$req'" >&2
                 echo "$deps" >&2
@@ -207,7 +233,7 @@ if (( ! has_bundled_settings )); then
         deps="$(LC_ALL=C pacman -Qi plasmazones \
             | awk '/^Depends On[[:space:]]*:/ { sub(/^[^:]*:[[:space:]]*/, ""); p=1; print; next } p && /^[[:space:]]/ { print; next } p { p=0 }' \
             | tr -s '[:space:]' '\n')"
-        for req in facet phosphor-placement-settings; do
+        for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
             if ! grep -Fxq "$req" <<<"$deps"; then
                 echo "::error::plasmazones Arch package missing dependency '$req'" >&2
                 echo "$deps" >&2

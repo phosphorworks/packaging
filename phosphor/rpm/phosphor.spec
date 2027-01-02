@@ -78,6 +78,7 @@ BuildRequires:  systemd-rpm-macros
 # libvulkan.so.1 (loaded via dlopen) are not linked directly by the binaries.
 Requires:       facet
 Requires:       phosphor-placement-settings
+Requires:       phosphor-mode-scrolling
 Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
@@ -137,9 +138,9 @@ placement, and shader effects.
 
 %install
 %cmake_install
-# The placement control modules ship from Facet (phosphor-placement-settings),
-# and phosphor-components_*.qm and phosphor-settings_*.qm ship from Facet
-# (which phosphor requires).
+# The placement control modules ship from phosphor-placement-settings and
+# phosphor-mode-scrolling, and phosphor-components_*.qm and
+# phosphor-settings_*.qm ship from Facet (which phosphor requires).
 rm -f \
     %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so \
     %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so \

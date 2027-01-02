@@ -16,6 +16,7 @@ Comment: Bundled upstream Wayland protocol XML files compiled into phosphor.
 
 Files: packaging/deps/phosphor-libs-*
        packaging/deps/phosphor-engine-libs-*
+       packaging/deps/phosphor-mode-scrolling-*
 Copyright: 2026 Phosphor Works Team
 License: LGPL-2.1-or-later
 Comment: The Phosphor libraries, at the commits that

@@ -47,7 +47,7 @@ override_dh_auto_install:
 		"$(FACET_STAGE)/usr/share/phosphor-works/layouts" \
 		"$(FACET_STAGE)/usr/share/phosphor-works/scrolling-templates"
 	set -eu; \
-	for mod in placement placement-snapping placement-tiling placement-scrolling; do \
+	for mod in placement placement-snapping placement-tiling; do \
 		so="$(FACET_STAGE)$(FACET_LIBDIR)/qt6/plugins/phosphor-works/control/$$mod.so"; \
 		test -f "$$so" || { echo "missing: $$so" >&2; exit 1; }; \
 		dyn=$$(readelf -d "$$so"); \

@@ -164,7 +164,7 @@ package_phosphor-placement-settings() {
     DESTDIR="$stage" cmake --install build
 
     local mod
-    for mod in placement placement-snapping placement-tiling placement-scrolling; do
+    for mod in placement placement-snapping placement-tiling; do
         install -Dm755 "$stage/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so" \
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so"
     done
@@ -180,7 +180,7 @@ package_phosphor-placement-settings() {
     rm -rf "$stage"
 
     local so dyn
-    for mod in placement placement-snapping placement-tiling placement-scrolling; do
+    for mod in placement placement-snapping placement-tiling; do
         so="$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/${mod}.so"
         [[ -f $so ]] || { echo "missing: $so" >&2; return 1; }
         dyn=$(readelf -d "$so")

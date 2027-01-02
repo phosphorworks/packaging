@@ -52,8 +52,10 @@ from pathlib import Path
 import yaml
 
 # A pin of a phosphor-works repository names its archive under the address of
-# the repositories, ${PHOSPHOR_FORGE}.
+# the repositories, ${PHOSPHOR_FORGE}. Test-only pins (*_TEST_DEPS) are not
+# built by distro recipes (BUILD_TESTING=OFF) and are excluded.
 PIN_URL = re.compile(r'set\(\w+?_DEP_([\w.-]+)_URL\s+"\$\{PHOSPHOR_FORGE\}/[^"]+"\)')
+TEST_DEPS = re.compile(r'^set\([A-Z][A-Z0-9_]*_TEST_DEPS\b([^)]*)\)', re.M)
 
 
 def load_graph(path):
@@ -201,7 +203,8 @@ def channel_matrix(graph):
 
 
 def libraries_of(pin_text):
-    return sorted(set(PIN_URL.findall(pin_text)))
+    test_deps = {name for names in TEST_DEPS.findall(pin_text) for name in names.split()}
+    return sorted(set(PIN_URL.findall(pin_text)) - test_deps)
 
 
 def main(argv=None):

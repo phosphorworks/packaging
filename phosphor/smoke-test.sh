@@ -2,19 +2,20 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Checks an installed Phosphor package (installed alongside facet and
-# phosphor-placement-settings):
+# Checks an installed Phosphor package (installed alongside facet,
+# phosphor-placement-settings, and phosphor-mode-scrolling):
 # - phosphor and phosphorctl find every library that they link from the private
 #   directory of Phosphor;
-# - session files, phosphor.so (with its private run path), facet-abi.txt, the
-#   completion scripts, and the man page of phosphorctl exist;
+# - session files, phosphor.so (with its private run path),
+#   plugins/placement-engine/scrolling.so, facet-abi.txt, the completion
+#   scripts, and the man page of phosphorctl exist;
 # - the phosphor package owns phosphor.so and facet-abi.txt and does NOT own
-#   placement.so;
+#   placement*.so;
 # - installed phosphor package metadata requires facet,
-#   phosphor-placement-settings, and every exact facet-abi capability from
-#   /usr/share/phosphor-works/phosphor/facet-abi.txt;
+#   phosphor-placement-settings, phosphor-mode-scrolling, and every exact
+#   facet-abi capability from /usr/share/phosphor-works/phosphor/facet-abi.txt;
 # - phosphor and phosphorctl print their versions, and standalone facet passes
-#   --check-pages with both placement.so and phosphor.so loaded.
+#   --check-pages with placement, scrolling, and phosphor modules loaded.
 # .github/workflows/app-packages.yml runs it after installing the packages.
 
 set -euo pipefail
@@ -92,6 +93,31 @@ if ! grep -q '/phosphor-works/phosphor/libPhosphor' <<<"$module_libs"; then
     exit 1
 fi
 
+scrolling_plugin=""
+for candidate in \
+    /usr/lib/phosphor-works/phosphor/plugins/placement-engine/scrolling.so \
+    /usr/lib64/phosphor-works/phosphor/plugins/placement-engine/scrolling.so \
+    /usr/lib/*/phosphor-works/phosphor/plugins/placement-engine/scrolling.so; do
+    if [[ -f "$candidate" ]]; then
+        scrolling_plugin="$candidate"
+        break
+    fi
+done
+if [[ -z "$scrolling_plugin" ]]; then
+    echo "::error::missing installed placement-engine plugin scrolling.so" >&2
+    exit 1
+fi
+scrolling_libs="$(ldd "$scrolling_plugin")"
+if grep 'not found' <<<"$scrolling_libs"; then
+    echo "::error::$scrolling_plugin does not find a library that it links" >&2
+    exit 1
+fi
+if ! grep -q '/phosphor-works/phosphor/libPhosphorScrollEngine\.so' <<<"$scrolling_libs"; then
+    echo "::error::$scrolling_plugin loads no libPhosphorScrollEngine from the private directory of Phosphor" >&2
+    echo "$scrolling_libs" >&2
+    exit 1
+fi
+
 # The license texts of the bundled fonts, which the OFL requires in each copy.
 for font in Manrope JetBrainsMono; do
     if [[ ! -s "/usr/share/licenses/phosphor/LICENSE.$font" ]]; then
@@ -140,7 +166,7 @@ fi
 if command -v rpm >/dev/null && rpm -q phosphor >/dev/null 2>&1; then
     files="$(rpm -ql phosphor)"
     deps="$(rpm -q --requires phosphor)"
-    for req in facet phosphor-placement-settings; do
+    for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
         if ! grep -Fxq "$req" <<<"$deps"; then
             echo "::error::phosphor RPM missing requirement '$req'" >&2
             echo "$deps" >&2
@@ -158,7 +184,7 @@ if command -v rpm >/dev/null && rpm -q phosphor >/dev/null 2>&1; then
 elif command -v dpkg-query >/dev/null && dpkg-query -W phosphor >/dev/null 2>&1; then
     files="$(dpkg -L phosphor)"
     deps="$(dpkg-query -W -f='${Depends}\n' phosphor | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-    for req in facet phosphor-placement-settings; do
+    for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
         if ! grep -Fxq "$req" <<<"$deps"; then
             echo "::error::phosphor deb missing dependency '$req'" >&2
             echo "$deps" >&2
@@ -178,7 +204,7 @@ else
     deps="$(LC_ALL=C pacman -Qi phosphor \
         | awk '/^Depends On[[:space:]]*:/ { sub(/^[^:]*:[[:space:]]*/, ""); p=1; print; next } p && /^[[:space:]]/ { print; next } p { p=0 }' \
         | tr -s '[:space:]' '\n')"
-    for req in facet phosphor-placement-settings; do
+    for req in facet phosphor-placement-settings phosphor-mode-scrolling; do
         if ! grep -Fxq "$req" <<<"$deps"; then
             echo "::error::phosphor Arch package missing dependency '$req'" >&2
             echo "$deps" >&2
@@ -208,7 +234,7 @@ if ! grep -Fxq '/usr/share/phosphor-works/phosphor/facet-abi.txt' <<<"$files"; t
     exit 1
 fi
 if grep -E '(/qt6/plugins/phosphor-works/control/placement(-(snapping|tiling|scrolling))?\.so$|/translations/phosphor-(components|settings)_[^/]+\.qm$)' <<<"$files"; then
-    echo "::error::phosphor package owns files that belong to facet or phosphor-placement-settings" >&2
+    echo "::error::phosphor package owns files that belong to facet, phosphor-placement-settings, or phosphor-mode-scrolling" >&2
     exit 1
 fi
 
