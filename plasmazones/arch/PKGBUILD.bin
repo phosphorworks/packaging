@@ -103,6 +103,7 @@ package() {
             "$pkgdir/usr/lib/qt6/plugins/phosphor-works/control/placement-scrolling.so"
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-components_*.qm
         rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-settings_*.qm
+        rm -f "$pkgdir/usr/share/phosphor-works/translations"/phosphor-design_*.qm
         _append_facet_depends "$pkgdir/usr/share/phosphor-works/plasmazones/facet-abi.txt"
     fi
 

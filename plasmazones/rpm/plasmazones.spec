@@ -415,9 +415,11 @@ if [ -f "$pzsrc/settings/src/main.cpp" ]; then
 else
     test %{has_bundled_settings} = 0 ||
         { echo "Source0 has settings/src/main.cpp, but the unpacked tree has none." >&2; exit 1; }
-    # The placement control modules ship from phosphor-placement-settings and
-    # phosphor-mode-scrolling, and phosphor-components_*.qm and
-    # phosphor-settings_*.qm ship from Facet (which plasmazones requires).
+    # The placement control modules ship from phosphor-placement-settings
+    # and phosphor-mode-scrolling, and phosphor-components_*.qm,
+    # phosphor-settings_*.qm and phosphor-design_*.qm ship from Facet (which
+    # plasmazones requires). Name each one: phosphor-engine-runtime_*.qm in the
+    # same folder belongs to plasmazones.
     rm -f \
         %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement.so \
         %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-snapping.so \
@@ -425,6 +427,7 @@ else
         %{buildroot}%{_libdir}/qt6/plugins/phosphor-works/control/placement-scrolling.so
     rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-components_*.qm
     rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-settings_*.qm
+    rm -f %{buildroot}%{_datadir}/phosphor-works/translations/phosphor-design_*.qm
 fi
 # The settings host loads control modules through its module catalog, and reads
 # translations and the placement host file at run time. A missing file shows as
